@@ -680,6 +680,46 @@
             <input id="textColorInput" type="color" value="#163a22" class="color-picker" aria-label="Цвет текста" />
           </label>
         </div>
+        <div id="autoPaletteAlternatives" class="hidden mt-3 rounded-xl border border-white/15 bg-black/30 p-3 shadow-xl">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-semibold text-white/80">Другие оттенки фона</span>
+            <span class="text-[10px] text-white/45">Выбери подходящий</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" class="auto-palette-choice rounded-lg bg-white/10 p-2 text-center" data-variant="darker" aria-label="Чуть темнее">
+              <span class="auto-palette-swatch block h-8 rounded-md border border-white/20 mb-1"></span>
+              <span class="text-[10px] text-white/75">Темнее</span>
+            </button>
+            <button type="button" class="auto-palette-choice rounded-lg bg-white/10 p-2 text-center" data-variant="base" aria-label="Автоматический цвет">
+              <span class="auto-palette-swatch block h-8 rounded-md border border-white/20 mb-1"></span>
+              <span class="text-[10px] text-white/75">Авто</span>
+            </button>
+            <button type="button" class="auto-palette-choice rounded-lg bg-white/10 p-2 text-center" data-variant="lighter" aria-label="Чуть светлее">
+              <span class="auto-palette-swatch block h-8 rounded-md border border-white/20 mb-1"></span>
+              <span class="text-[10px] text-white/75">Светлее</span>
+            </button>
+          </div>
+        </div>
+        <div id="autoTextAlternatives" class="hidden mt-3 rounded-xl border border-white/15 bg-black/30 p-3 shadow-xl">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-semibold text-white/80">Другие оттенки текста</span>
+            <span class="text-[10px] text-white/45">Тот же белый, разный оттенок</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" class="auto-text-choice rounded-lg bg-white/10 p-2 text-center" data-variant="subtle" aria-label="Слабее оттенок">
+              <span class="auto-text-swatch block h-8 rounded-md border border-white/20 mb-1"></span>
+              <span class="text-[10px] text-white/75">Слабее</span>
+            </button>
+            <button type="button" class="auto-text-choice rounded-lg bg-white/10 p-2 text-center" data-variant="base" aria-label="Автоматический оттенок текста">
+              <span class="auto-text-swatch block h-8 rounded-md border border-white/20 mb-1"></span>
+              <span class="text-[10px] text-white/75">Авто</span>
+            </button>
+            <button type="button" class="auto-text-choice rounded-lg bg-white/10 p-2 text-center" data-variant="strong" aria-label="Сильнее оттенок">
+              <span class="auto-text-swatch block h-8 rounded-md border border-white/20 mb-1"></span>
+              <span class="text-[10px] text-white/75">Сильнее</span>
+            </button>
+          </div>
+        </div>
         <p class="text-[11px] text-white/40 mt-2">Можно выбрать оба цвета вручную. Если оставить автоматический режим, пара будет подобрана по обложке.</p>
         <div class="mt-4 pt-3 border-t border-white/10">
           <label for="autoSwapMode" class="block text-xs font-semibold text-white/75 mb-2">Автосмена цветов местами</label>
@@ -694,6 +734,27 @@
             <option value="smooth">Плавно</option>
             <option value="sharp">Резко</option>
           </select>
+          <div class="mt-4 pt-3 border-t border-white/10">
+            <div class="font-semibold text-xs text-white/80 mb-2">Управление клавишами</div>
+            <p class="text-[11px] text-white/40 mb-3">Нажми «Назначить», затем нужную клавишу. Работает и с русской, и с английской раскладкой.</p>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="rounded-xl bg-black/20 p-3">
+                <div class="text-xs text-white/70 mb-2">Сменить цвета местами</div>
+                <div class="flex items-center justify-between gap-2">
+                  <kbd id="swapKeyLabel" class="min-w-9 text-center rounded-lg border border-white/20 bg-white/10 px-2 py-1.5 text-sm font-bold">C</kbd>
+                  <button type="button" id="assignSwapKey" class="rounded-lg bg-white/15 hover:bg-white/25 px-3 py-2 text-[11px] font-semibold">Назначить</button>
+                </div>
+              </div>
+              <div class="rounded-xl bg-black/20 p-3">
+                <div class="text-xs text-white/70 mb-2">Скрыть / показать эхо</div>
+                <div class="flex items-center justify-between gap-2">
+                  <kbd id="echoKeyLabel" class="min-w-9 text-center rounded-lg border border-white/20 bg-white/10 px-2 py-1.5 text-sm font-bold">V</kbd>
+                  <button type="button" id="assignEchoKey" class="rounded-lg bg-white/15 hover:bg-white/25 px-3 py-2 text-[11px] font-semibold">Назначить</button>
+                </div>
+              </div>
+            </div>
+            <div id="keyBindingHint" class="hidden text-[11px] text-white/70 mt-2 rounded-lg bg-white/10 px-3 py-2" aria-live="polite"></div>
+          </div>
           <div class="mt-4 pt-3 border-t border-white/10">
             <div class="font-semibold text-xs text-white/80 mb-3">Типографика</div>
             <label class="block text-xs text-white/65 mb-2">Выбери шрифт</label>
@@ -812,6 +873,7 @@
       paletteDark: null,
       paletteMode: 'light',
       paletteSource: 'auto',
+      autoPaletteVariants: null,
       autoSwapMode: 'none',
       particlesEnabled: false,
       particleCount: 30,
@@ -822,6 +884,8 @@
       particleTypes: ['star', 'sun', 'dollar', 'heart', 'lightning', 'diamond', 'flask'],
       particleRaf: null,
       echoEnabled: true,
+      keyBindings: { swap: 'KeyC', echo: 'KeyV' },
+      listeningForKey: null,
       rafId: null
     };
 
@@ -847,6 +911,8 @@
     const randomColorsBtn = document.getElementById('randomColorsBtn');
     const autoColorsBtn = document.getElementById('autoColorsBtn');
     const paletteModeLabel = document.getElementById('paletteModeLabel');
+    const autoPaletteAlternatives = document.getElementById('autoPaletteAlternatives');
+    const autoTextAlternatives = document.getElementById('autoTextAlternatives');
     const autoSwapMode = document.getElementById('autoSwapMode');
     const colorChangeStyle = document.getElementById('colorChangeStyle');
     const fontFamilyInput = document.getElementById('fontFamily');
@@ -855,6 +921,11 @@
     const particleCountInput = document.getElementById('particleCount');
     const particleCountValue = document.getElementById('particleCountValue');
     const swapColorsBtn = document.getElementById('swapColorsBtn');
+    const swapKeyLabel = document.getElementById('swapKeyLabel');
+    const echoKeyLabel = document.getElementById('echoKeyLabel');
+    const assignSwapKey = document.getElementById('assignSwapKey');
+    const assignEchoKey = document.getElementById('assignEchoKey');
+    const keyBindingHint = document.getElementById('keyBindingHint');
     const particlesEnabledInput = document.getElementById('particlesEnabled');
     const particleChoices = document.getElementById('particleChoices');
     const particleLayer = document.getElementById('particleLayer');
@@ -930,28 +1001,63 @@
             lightBuckets[bucket] += light * weight;
           }
 
+          // Выбираем самый выразительный цвет обложки, не усредняя его с серыми и тёмными областями.
+          // Слегка усиливаем насыщенность, чтобы акцент не превращался в бледный пастельный оттенок.
           let winner = hueBuckets.indexOf(Math.max(...hueBuckets));
           if (hueBuckets[winner] === 0) winner = 0;
           const hue = winner * 15 + 7.5;
-          const avgSat = satBuckets[winner] ? satBuckets[winner] / hueBuckets[winner] : 0.45;
-          const avgLight = lightBuckets[winner] ? lightBuckets[winner] / hueBuckets[winner] : 0.5;
-          const bgSat = Math.max(24, Math.min(48, Math.round(25 + avgSat * 22)));
-          const bgLight = avgLight < 0.32 ? 88 : 91;
-          const bgHex = `hsl(${Math.round(hue)}, ${bgSat}%, ${bgLight}%)`;
-          const textHex = `hsl(${Math.round(hue)}, ${Math.max(28, Math.round(bgSat * 0.9))}%, 19%)`;
-          const darkBg = `hsl(${Math.round(hue)}, ${Math.max(28, Math.round(bgSat * 0.75))}%, 13%)`;
-          const darkText = `hsl(${Math.round(hue)}, 35%, 91%)`;
+          const avgSat = satBuckets[winner] ? satBuckets[winner] / hueBuckets[winner] : 0.55;
+          const hueRounded = Math.round(hue);
+          const bgSat = Math.max(62, Math.min(82, Math.round(54 + avgSat * 38)));
+
+          // Три заметно различающихся варианта одного акцентного оттенка.
+          // Основной фон тёмный и насыщенный, чтобы почти белый текст читался уверенно.
+          const makeAutoPair = lightness => {
+            const bg = `hsl(${hueRounded}, ${bgSat}%, ${lightness}%)`;
+            const text = `hsl(${hueRounded}, 34%, 95%)`;
+            return { bg, text, glow: `hsla(${hueRounded}, ${bgSat}%, 55%, .20)` };
+          };
+          const baseBgLight = 25;
+          const basePalette = makeAutoPair(baseBgLight);
+          const textSatBase = 38;
+          const makeAutoText = saturation => `hsl(${hueRounded}, ${saturation}%, 95%)`;
+          const autoTextBase = makeAutoText(textSatBase);
 
           state.paletteLight = {
-            bg: bgHex,
-            text: textHex,
-            glow: `hsla(${Math.round(hue)}, ${bgSat}%, 25%, .13)`
+            ...basePalette,
+            text: autoTextBase
           };
           state.paletteDark = {
-            bg: darkBg,
-            text: darkText,
-            glow: `hsla(${Math.round(hue)}, ${bgSat}%, 70%, .12)`
+            bg: `hsl(${hueRounded}, ${Math.min(88, bgSat + 5)}%, 10%)`,
+            text: makeAutoText(42),
+            glow: `hsla(${hueRounded}, ${bgSat}%, 70%, .16)`
           };
+          state.autoPaletteVariants = {
+            darker: makeAutoPair(17),
+            base: state.paletteLight,
+            lighter: makeAutoPair(36)
+          };
+          state.autoTextVariants = {
+            subtle: makeAutoText(18),
+            base: autoTextBase,
+            strong: makeAutoText(58)
+          };
+          autoPaletteAlternatives.classList.remove('hidden');
+          autoTextAlternatives.classList.remove('hidden');
+          autoTextAlternatives.querySelectorAll('.auto-text-choice').forEach(button => {
+            const variant = button.dataset.variant;
+            button.querySelector('.auto-text-swatch').style.background = state.autoTextVariants[variant];
+            const selected = variant === 'base';
+            button.classList.toggle('ring-2', selected);
+            button.classList.toggle('ring-white/70', selected);
+          });
+          autoPaletteAlternatives.querySelectorAll('.auto-palette-choice').forEach(button => {
+            const variant = button.dataset.variant;
+            const swatch = button.querySelector('.auto-palette-swatch');
+            swatch.style.background = state.autoPaletteVariants[variant].bg;
+            button.classList.toggle('ring-2', variant === 'base');
+            button.classList.toggle('ring-white/70', variant === 'base');
+          });
           if (state.paletteSource === 'auto') {
             state.paletteMode = 'light';
             state.palette = state.paletteLight;
@@ -1014,6 +1120,41 @@
       applyTypography();
     });
 
+    autoPaletteAlternatives.addEventListener('click', event => {
+      const button = event.target.closest('.auto-palette-choice');
+      if (!button || !state.autoPaletteVariants || state.paletteSource !== 'auto') return;
+      const chosen = state.autoPaletteVariants[button.dataset.variant];
+      if (!chosen) return;
+      state.paletteLight = chosen;
+      // Сохраняем более насыщенный белый оттенок и для тёмной версии палитры.
+      state.paletteMode = 'light';
+      state.palette = state.paletteLight;
+      autoPaletteAlternatives.querySelectorAll('.auto-palette-choice').forEach(item => {
+        const selected = item === button;
+        item.classList.toggle('ring-2', selected);
+        item.classList.toggle('ring-white/70', selected);
+      });
+      paletteModeLabel.textContent = button.dataset.variant === 'base' ? 'Автоматически подобраны с обложки' : 'Выбран альтернативный оттенок обложки';
+      applyPalette();
+    });
+
+    autoTextAlternatives.addEventListener('click', event => {
+      const button = event.target.closest('.auto-text-choice');
+      if (!button || !state.autoTextVariants || state.paletteSource !== 'auto') return;
+      const chosenText = state.autoTextVariants[button.dataset.variant];
+      if (!chosenText) return;
+      state.paletteLight = { ...state.paletteLight, text: chosenText };
+      state.paletteDark = { ...state.paletteDark, text: chosenText };
+      if (state.paletteMode === 'light') state.palette = state.paletteLight;
+      else state.palette = state.paletteDark;
+      autoTextAlternatives.querySelectorAll('.auto-text-choice').forEach(item => {
+        const selected = item === button;
+        item.classList.toggle('ring-2', selected);
+        item.classList.toggle('ring-white/70', selected);
+      });
+      applyPalette();
+    });
+
     function applyPalette() {
       document.documentElement.style.setProperty('--color-transition-duration', state.colorChangeStyle === 'sharp' ? '0s' : '0.6s');
       document.documentElement.style.setProperty('--bg-color', state.palette.bg);
@@ -1044,6 +1185,8 @@
     function setManualPalette(bg, text, label = 'Выбраны вручную') {
       const bgRgb = hexToRgb(bg);
       state.paletteSource = 'manual';
+      autoPaletteAlternatives.classList.add('hidden');
+      autoTextAlternatives.classList.add('hidden');
       state.paletteLight = {
         bg, text,
         glow: `rgba(${bgRgb.r}, ${bgRgb.g}, ${bgRgb.b}, .13)`
@@ -1171,6 +1314,7 @@
     randomColorsBtn.addEventListener('click', randomColors);
     autoColorsBtn.addEventListener('click', () => {
       state.paletteSource = 'auto';
+      autoPaletteAlternatives.classList.add('hidden');
       if (state.coverUrl) {
         paletteModeLabel.textContent = 'Подбираем цвета с обложки…';
         extractSinglePalette(state.coverUrl);
@@ -1459,7 +1603,29 @@
         begin: Number.isFinite(w.begin) ? w.begin :
           line.begin + ((Math.max(.15, line.end - line.begin) * i) / Math.max(1, rawWords.length)),
         end: Number.isFinite(w.end) ? w.end : line.end
-      })).filter(w => w.text);
+      })).filter(w => w.text).flatMap(w => {
+        // Если одно и то же слово записано через дефис (например, «эхо-эхо»),
+        // превращаем его в два отдельных визуальных слова с общим таймкодом.
+        const match = w.text.match(/^(.+?)[-–—](.+)$/u);
+        if (match && match[1].normalize('NFC').toLocaleLowerCase() === match[2].normalize('NFC').toLocaleLowerCase()) {
+          return [
+            { ...w, text: match[1], duplicatePair: true },
+            { ...w, text: match[2], duplicatePair: true, duplicateSecond: true }
+          ];
+        }
+        return [w];
+      });
+
+      // Ищем одинаковые соседние слова (сравнение без регистра и конечной пунктуации).
+      const normalizeRepeatedWord = value => value.toLocaleLowerCase().replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, '').normalize('NFC');
+      for (let i = 1; i < words.length; i++) {
+        if (normalizeRepeatedWord(words[i - 1].text) &&
+            normalizeRepeatedWord(words[i - 1].text) === normalizeRepeatedWord(words[i].text)) {
+          words[i - 1].duplicatePair = true;
+          words[i].duplicatePair = true;
+          words[i].duplicateSecond = true;
+        }
+      }
 
       const width = Math.max(280, Math.min(window.innerWidth * .78, 1180));
       const height = Math.max(180, Math.min(window.innerHeight * .58, 620));
@@ -1540,6 +1706,27 @@
         placed.forEach(b => { b.y += (height - totalH) / 2; b.x += (width - Math.min(maxW, x)) / 2; });
       }
 
+      // Повтор одинакового слова всегда располагается справа от первого.
+      // Второе слово стартует из позиции первого, создавая эффект раздвоения.
+      const duplicateOffsets = new Map();
+      for (let i = 1; i < words.length; i++) {
+        if (!words[i].duplicateSecond || !words[i - 1].duplicatePair) continue;
+        const first = placed.find(b => b.idx === i - 1);
+        const second = placed.find(b => b.idx === i);
+        if (!first || !second) continue;
+        const gap = Math.max(8, Math.min(first.fs, second.fs) * .12);
+        let targetX = first.x + first.w + gap;
+        // Если справа не хватает места, переносим пару левее, сохраняя порядок.
+        if (targetX + second.w > width - 8) {
+          const shift = targetX + second.w - (width - 8);
+          first.x = Math.max(8, first.x - shift);
+          targetX = first.x + first.w + gap;
+        }
+        second.x = targetX;
+        second.y = first.y;
+        duplicateOffsets.set(i, { x: first.x - second.x, y: first.y - second.y });
+      }
+
       // Center the occupied bounds as a single composition.
       const minX = Math.min(...placed.map(b => b.x));
       const maxX = Math.max(...placed.map(b => b.x + b.w));
@@ -1557,8 +1744,14 @@
         el.style.fontSize = `${box.fs}px`;
         el.style.left = `${(window.innerWidth - width) / 2 + offsetX + box.x}px`;
         el.style.top = `${(window.innerHeight - height) / 2 + offsetY + box.y}px`;
-        el.style.setProperty('--from-x', `${(seed(box.idx + 5) - .5) * 38}px`);
-        el.style.setProperty('--from-y', `${18 + seed(box.idx + 15) * 28}px`);
+        const duplicateOffset = duplicateOffsets.get(box.idx);
+        el.style.setProperty('--from-x', duplicateOffset ? `${duplicateOffset.x}px` : `${(seed(box.idx + 5) - .5) * 38}px`);
+        el.style.setProperty('--from-y', duplicateOffset ? `${duplicateOffset.y}px` : `${18 + seed(box.idx + 15) * 28}px`);
+        if (duplicateOffset) {
+          el.style.transitionDuration = '0.82s';
+          el.style.transitionTimingFunction = 'cubic-bezier(.16,1,.3,1)';
+          el.style.zIndex = '2';
+        }
         el.style.transitionDelay = `${Math.min(120, seed(box.idx + 27) * 90)}ms`;
         cluster.appendChild(el);
         mainItems.push({ el, begin: word.begin, swapped: false });
@@ -1609,6 +1802,10 @@
       }
 
       stageViewport.appendChild(group);
+      // Зафиксировать начальное скрытое состояние до того, как sync-loop
+      // добавит .shown первому слову в этом же кадре. Иначе браузер
+      // объединяет оба состояния и первое слово появляется без анимации.
+      void group.offsetWidth;
       state.activeGroupEl = group;
       state.activeMainEls = mainItems;
       state.activeBgEls = bgItems;
@@ -1766,15 +1963,72 @@
       applyPalette();
     }
 
+    function keyCodeLabel(code) {
+      if (!code) return '—';
+      if (code.startsWith('Key')) return code.slice(3);
+      if (code.startsWith('Digit')) return code.slice(5);
+      const labels = { Space: 'Пробел', Enter: 'Enter', Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+      return labels[code] || code;
+    }
+
+    function updateKeyBindingLabels() {
+      swapKeyLabel.textContent = keyCodeLabel(state.keyBindings.swap);
+      echoKeyLabel.textContent = keyCodeLabel(state.keyBindings.echo);
+    }
+
+    try {
+      const savedBindings = JSON.parse(localStorage.getItem('linerPolarisKeyBindings') || 'null');
+      if (savedBindings && typeof savedBindings.swap === 'string' && typeof savedBindings.echo === 'string') {
+        state.keyBindings = savedBindings;
+      }
+    } catch (_) {}
+    updateKeyBindingLabels();
+
+    function beginKeyBinding(action) {
+      state.listeningForKey = action;
+      keyBindingHint.textContent = action === 'swap'
+        ? 'Нажми клавишу для смены цветов… (Esc — отмена)'
+        : 'Нажми клавишу для переключения эхо… (Esc — отмена)';
+      keyBindingHint.classList.remove('hidden');
+      assignSwapKey.textContent = action === 'swap' ? 'Нажми клавишу…' : 'Назначить';
+      assignEchoKey.textContent = action === 'echo' ? 'Нажми клавишу…' : 'Назначить';
+    }
+
+    function endKeyBinding() {
+      state.listeningForKey = null;
+      keyBindingHint.classList.add('hidden');
+      assignSwapKey.textContent = 'Назначить';
+      assignEchoKey.textContent = 'Назначить';
+    }
+
+    assignSwapKey.addEventListener('click', () => beginKeyBinding('swap'));
+    assignEchoKey.addEventListener('click', () => beginKeyBinding('echo'));
+
     window.addEventListener('keydown', (e) => {
+      if (state.listeningForKey) {
+        e.preventDefault();
+        if (e.code === 'Escape') { endKeyBinding(); return; }
+        if (['ShiftLeft','ShiftRight','ControlLeft','ControlRight','AltLeft','AltRight','MetaLeft','MetaRight','Tab'].includes(e.code)) return;
+        const action = state.listeningForKey;
+        const other = action === 'swap' ? 'echo' : 'swap';
+        if (state.keyBindings[other] === e.code) {
+          keyBindingHint.textContent = 'Эта клавиша уже назначена для другого действия. Выбери другую.';
+          return;
+        }
+        state.keyBindings[action] = e.code;
+        try { localStorage.setItem('linerPolarisKeyBindings', JSON.stringify(state.keyBindings)); } catch (_) {}
+        updateKeyBindingLabels();
+        endKeyBinding();
+        return;
+      }
       if (stageScreen.classList.contains('hidden-screen')) return;
-      const key = (e.key || '').toLowerCase();
-      if ((key === 'c' || key === 'с') && !e.repeat) {
+      if (e.target && (e.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
+      if (e.code === state.keyBindings.swap && !e.repeat) {
         e.preventDefault();
         togglePalette();
         return;
       }
-      if ((key === 'v' || key === 'м') && !e.repeat) {
+      if (e.code === state.keyBindings.echo && !e.repeat) {
         e.preventDefault();
         toggleEchoes();
         return;
