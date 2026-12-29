@@ -997,7 +997,7 @@
     function cleanLyricText(value) {
       return String(value || '')
         .replace(/[’‘]/gu, "'")
-        .replace(/[^\p{L}\p{N}()'\-–—\s]/gu, ' ')
+        .replace(/[^\p{L}\p{N}()'–—\s]/gu, ' ')
         .replace(/(?<![\p{L}\p{N}])'+|'+(?![\p{L}\p{N}])/gu, ' ')
         .replace(/\s+/g, ' ')
         .trim();
@@ -1811,15 +1811,23 @@
         return [w];
       });
 
-      // Ищем одинаковые соседние слова (сравнение без регистра и конечной пунктуации).
+      // Эффект раздвоения включаем только для серии ровно из двух
+      // одинаковых соседних слов. Если подряд 3 и более повторов
+      // (например, «просто просто просто просто»), все появляются обычно.
       const normalizeRepeatedWord = value => value.toLocaleLowerCase().replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, '').normalize('NFC');
-      for (let i = 1; i < words.length; i++) {
-        if (normalizeRepeatedWord(words[i - 1].text) &&
-            normalizeRepeatedWord(words[i - 1].text) === normalizeRepeatedWord(words[i].text)) {
-          words[i - 1].duplicatePair = true;
-          words[i].duplicatePair = true;
-          words[i].duplicateSecond = true;
+      for (let start = 0; start < words.length;) {
+        const normalized = normalizeRepeatedWord(words[start].text);
+        let end = start + 1;
+        if (normalized) {
+          while (end < words.length && normalizeRepeatedWord(words[end].text) === normalized) end++;
         }
+        const runLength = end - start;
+        if (runLength === 2) {
+          words[start].duplicatePair = true;
+          words[start + 1].duplicatePair = true;
+          words[start + 1].duplicateSecond = true;
+        }
+        start = end;
       }
 
       const width = Math.max(280, Math.min(window.innerWidth * .78, 1180));
