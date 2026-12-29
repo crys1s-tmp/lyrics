@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Liner Polaris — Кинетическая типографика</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Шрифт Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Чтение ID3-тегов и обложки из MP3 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js"></script>
+  <style>
+    :root {
+      --bg-color: #d7ddd2;
+      --text-color: #163a22;
+      --bg-accent-glow: rgba(22, 58, 34, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      user-select: none;
+      transition: background-color var(--color-transition-duration, 0.6s) ease, color var(--color-transition-duration, 0.6s) ease;
+    }
+
+    /* Экраны */
+    .screen {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .screen.hidden-screen {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.98);
+    }
+
+    /* Экран загрузки (Setup) */
+    #setupScreen {
+      background: radial-gradient(circle at 20% 20%, #1e1b4b 0%, #09090b 65%);
+      color: #ffffff;
+    }
+
+    .glass {
+      background: rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .dropzone {
+      transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .dropzone.dragover {
+      transform: scale(1.02);
+      border-color: rgba(255, 255, 255, 0.7);
+      background: rgba(255, 255, 255, 0.13);
+    }
+
+    .color-picker {
+      width: 38px; height: 30px; padding: 2px; border: 1px solid rgba(255,255,255,.25);
+      border-radius: 8px; background: rgba(255,255,255,.12); cursor: pointer;
+    }
+    .color-picker::-webkit-color-swatch-wrapper { padding: 0; }
+    .color-picker::-webkit-color-swatch { border: 0; border-radius: 5px; }
+
+    /* Контурные партиклы на фоне сцены */
+    #particleLayer {
+      position: fixed; inset: 0; z-index: 1; overflow: hidden;
+      pointer-events: none; contain: strict;
+    }
+    .floating-particle {
+      position: absolute; left: var(--px); top: var(--py);
+      width: var(--ps); height: var(--ps); color: var(--text-color);
+      opacity: var(--po); animation: particle-drift var(--pd) linear var(--pdelay) infinite;
+      will-change: transform; filter: drop-shadow(0 1px 5px var(--bg-accent-glow));
+    }
+    .floating-particle svg { width: 100%; height: 100%; display: block; }
+    @keyframes particle-drift {
+      from { transform: translate3d(-8vw, 12vh, 0) rotate(0deg); }
+      to   { transform: translate3d(112vw, -112vh, 0) rotate(35deg); }
+    }
+
+    /* Полноэкранная сцена кинетической типографики */
+    #stageScreen {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Лёгкая зернистость / глубина для кинематографичности */
+    #stageScreen::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 40%, var(--bg-accent-glow) 100%);
+      z-index: 1;
+    }
+
+    /* Контейнер текущей группы слов */
+    #stageViewport {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6vw;
+      perspective: 1000px;
+      overflow: hidden;
+    }
+
+    /* Размытые эхо-копии по краям экрана (как на видео) */
+    .echo-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .echo-word {
+      position: absolute;
+      font-weight: 900;
+      color: var(--text-color);
+      opacity: 0;
+      filter: blur(18px);
+      letter-spacing: -0.055em;
+      line-height: 0.85;
+      white-space: nowrap;
+      transition: opacity 0.55s ease, transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+      transform: translate3d(0, 26px, 0) scale(1.06);
+    }
+
+    .echo-word.echo-visible {
+      opacity: 0.22;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+
+    .echo-word.echo-top-left {
+      top: -4vh;
+      left: 2vw;
+      font-size: clamp(6rem, 18vw, 15rem);
+    }
+
+    .echo-word.echo-bottom-right {
+      bottom: -5vh;
+      right: 1vw;
+      font-size: clamp(6.5rem, 19vw, 16rem);
+    }
+
+    .echo-word.echo-top-right {
+      top: 4vh;
+      right: -3vw;
+      font-size: clamp(4.5rem, 13vw, 11rem);
+    }
+
+    .kinetic-group {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      max-width: min(84vw, 1080px);
+      transform: rotate(var(--group-tilt, 0deg)) translate3d(0, 0, 0);
+      transition: opacity 0.24s ease;
+    }
+
+    .kinetic-group.group-exit {
+      opacity: 0;
+    }
+
+    /* Прямоугольный блок с примерно равными по длине строками */
+    .kinetic-main-cluster {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: center;
+      gap: clamp(0.18rem, 0.7vw, 0.55rem);
+      line-height: 0.96;
+      letter-spacing: -0.04em;
+      font-weight: 900;
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    .kinetic-row {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.32em;
+      width: 100%;
+    }
+
+    /* Отдельное слово — фиксированная геометрия без скачков высоты и размера */
+    .k-word {
+      display: inline-block;
+      color: var(--text-color);
+      opacity: 0;
+      transform: translate3d(0, 14px, 0) scale(0.95);
+      transform-origin: center center;
+      font-size: var(--row-size, clamp(2.6rem, 6.4vw, 5.4rem));
+      will-change: transform, opacity;
+      white-space: nowrap;
+    }
+
+    .k-word.shown {
+      animation: wordSnapIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes wordSnapIn {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 14px, 0) scale(0.95);
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0px, 0) scale(1);
+      }
+    }
+
+    /* Бэк-вокал рядом с основной группой, полупрозрачный */
+    .kinetic-bg-cluster {
+      margin-top: 1.15rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      column-gap: 0.55rem;
+      row-gap: 0.2rem;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      font-weight: 700;
+      opacity: 0.45;
+    }
+
+    .echo-word.echo-visible {
+      opacity: 0.18;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+
+    .echo-word.echo-top-left {
+      top: -4vh;
+      left: 2vw;
+      font-size: clamp(6rem, 18vw, 15rem);
+    }
+
+    .echo-word.echo-bottom-right {
+      bottom: -5vh;
+      right: 1vw;
+      font-size: clamp(6.5rem, 19vw, 16rem);
+    }
+
+    .echo-word.echo-top-right {
+      top: 4vh;
+      right: -3vw;
+      font-size: clamp(4.5rem, 13vw, 11rem);
+    }
+
+    .kinetic-group {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: fit-content;
+      max-width: min(86vw, 1120px);
+      transform: rotate(var(--group-tilt, 0deg)) translate3d(0, 0, 0);
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .kinetic-group.group-exit {
+      opacity: 0;
+      transform: rotate(var(--group-tilt, 0deg)) translate3d(0, -10px, 0);
+    }
+
+    /* Прямоугольный блок с примерно равными по длине строками без прыжков */
+    .kinetic-main-cluster {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: clamp(0.18rem, 0.55vw, 0.42rem);
+      line-height: 0.98;
+      letter-spacing: -0.03em;
+      font-weight: 900;
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    .kinetic-row {
+      position: relative;
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: baseline;
+      justify-content: flex-start;
+      gap: 0.42em;
+      width: fit-content;
+    }
+
+    /* Маска строки для чистого кинематографичного выезда слова как на референсе */
+    .k-word-mask {
+      position: relative;
+      display: inline-block;
+      overflow: hidden;
+      padding: 0.08em 0.06em;
+      margin: -0.08em -0.06em;
+      flex-shrink: 0;
+    }
+
+    .k-word {
+      display: inline-block;
+      color: var(--text-color);
+      opacity: 0;
+      transform: translate3d(0, 72%, 0);
+      font-size: var(--group-size, clamp(2.6rem, 6.2vw, 5.4rem));
+      will-change: transform, opacity;
+      white-space: pre;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease-out;
+    }
+
+    .k-word.shown {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+
+    /* Бэк-вокал рядом с основной группой, полупрозрачный */
+    .kinetic-bg-cluster {
+      margin-top: 0.95rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: flex-start;
+      column-gap: 0.42em;
+      row-gap: 0.08em;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      font-weight: 700;
+      opacity: 0.42;
+    }
+
+    .kinetic-bg-cluster.bg-side-right {
+      align-self: flex-end;
+      margin-right: 1vw;
+    }
+
+    .kinetic-bg-cluster.bg-side-left {
+      align-self: flex-start;
+      margin-left: 1vw;
+    }
+
+    .k-word.bg-word {
+      font-size: clamp(1.2rem, 2.7vw, 2.2rem);
+      transform: translate3d(0, 100%, 0);
+    }
+
+    .k-word.bg-word.shown {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+
+    /* Минимальная скрывающаяся панель управления внизу */
+    .floating-hud {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      border-radius: 9999px;
+      background: rgba(15, 15, 18, 0.72);
+      color: #ffffff;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      opacity: 0.18;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .floating-hud:hover,
+    .floating-hud:focus-within {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-2px);
+    }
+
+    .hud-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.92);
+    }
+
+    .hud-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 160px;
+      height: 4px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.28);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .hud-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #ffffff;
+    }
+
+    @media (max-width: 640px) {
+      .hud-slider {
+        width: 110px;
+      }
+      .k-word {
+        font-size: var(--w-size, clamp(2.1rem, 11vw, 4.2rem));
+      }
+    }
+
+    /* Liner Polaris — reference-driven kinetic typography */
+    #stageScreen {
+      background: var(--bg-color);
+      transition: background-color var(--color-transition-duration, 0.6s) cubic-bezier(.22,1,.36,1), color var(--color-transition-duration, 0.6s) ease;
+    }
+    #stageScreen::before {
+      background:
+        radial-gradient(ellipse at 50% 48%, rgba(255,255,255,.18), transparent 58%),
+        radial-gradient(circle at center, transparent 38%, var(--bg-accent-glow) 100%);
+    }
+    #stageViewport {
+      padding: 5vw;
+      perspective: none;
+    }
+    .echo-layer { z-index: 1; }
+    .echo-layer.echo-hidden { display: none !important; }
+    .echo-word {
+      font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
+      font-weight: 500;
+      letter-spacing: -.075em;
+      line-height: .78;
+      filter: blur(13px);
+      opacity: 0;
+      transition: opacity 1s ease, transform 1.25s cubic-bezier(.16,1,.3,1);
+      transform: translate3d(0, 3vh, 0) scale(1.035);
+      max-width: 90vw;
+      overflow: hidden;
+    }
+    .echo-word.echo-visible { opacity: .17; }
+    .echo-word.echo-top-left { top: -5vh; left: -3vw; font-size: clamp(6rem, 17vw, 18rem); }
+    .echo-word.echo-bottom-right { bottom: -7vh; right: -4vw; font-size: clamp(6rem, 19vw, 19rem); }
+    .echo-word.echo-top-right { top: 28vh; right: -5vw; font-size: clamp(4rem, 12vw, 13rem); }
+    .kinetic-group {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      display: block;
+      transform: none;
+      opacity: 1;
+      transition: opacity .55s ease, filter .7s ease;
+      pointer-events: none;
+    }
+    .kinetic-group.group-exit { opacity: 0; filter: blur(8px); }
+    .kinetic-main-cluster {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      max-width: none;
+    }
+    .kinetic-word {
+      position: absolute;
+      display: block;
+      white-space: nowrap;
+      color: var(--text-color);
+      font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
+      font-weight: 500;
+      letter-spacing: -.075em;
+      line-height: .82;
+      opacity: 0;
+      transform: translate3d(var(--from-x, 0px), var(--from-y, 24px), 0) scale(.94);
+      transform-origin: center center;
+      will-change: transform, opacity, filter;
+      transition:
+        opacity .42s ease,
+        transform .72s cubic-bezier(.16,1,.3,1),
+        filter .72s ease;
+      filter: blur(5px);
+    }
+    .kinetic-word.shown {
+      opacity: 1;
+      transform: translate3d(0,0,0) scale(1);
+      filter: blur(0);
+    }
+    .kinetic-word.word-exit {
+      opacity: 0;
+      transform: translate3d(0,-18px,0) scale(1.025);
+      filter: blur(8px);
+    }
+    .kinetic-bg-cluster {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      opacity: 1;
+      pointer-events: none;
+    }
+    .kinetic-bg-cluster .kinetic-word {
+      font-weight: 400;
+      opacity: 0;
+      letter-spacing: -.045em;
+    }
+    .kinetic-bg-cluster .kinetic-word.shown { opacity: .42; }
+    @media (max-width: 640px) {
+      .kinetic-word { letter-spacing: -.07em; }
+    }
+
+  </style>
+</head>
+<body>
+  <audio id="audioPlayer" preload="metadata"></audio>
+
+  <!-- ЭКРАН 1: ЗАГРУЗКА ФАЙЛОВ -->
+  <section id="setupScreen" class="screen flex flex-col items-center justify-center p-4 sm:p-8 overflow-y-auto">
+    <div class="w-full max-w-2xl flex flex-col items-center">
+      <div class="flex items-center gap-3 mb-2">
+        <div class="w-9 h-9 rounded-xl glass flex items-center justify-center">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+          </svg>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Liner Polaris</h1>
+      </div>
+      <p class="text-white/60 text-sm sm:text-base text-center mb-8">
+        Загрузите MP3 и TTML — слова будут появляться группами в такт на экране в цветах обложки
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full mb-5">
+        <label id="audioDropzone" class="dropzone glass rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer min-h-[168px]">
+          <input id="audioInput" type="file" accept=".mp3,.wav,.m4a,.ogg,audio/*" class="hidden" />
+          <div class="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center mb-3">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+            </svg>
+          </div>
+          <span class="font-semibold text-base">Аудиофайл</span>
+          <span id="audioFileLabel" class="text-xs text-white/50 mt-1 break-all">MP3, WAV, M4A или OGG</span>
+        </label>
+
+        <label id="lyricsDropzone" class="dropzone glass rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer min-h-[168px]">
+          <input id="lyricsInput" type="file" accept=".ttml,.xml,.lrc,text/xml,text/plain" class="hidden" />
+          <div class="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center mb-3">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h14"/>
+            </svg>
+          </div>
+          <span class="font-semibold text-base">Текст песни</span>
+          <span id="lyricsFileLabel" class="text-xs text-white/50 mt-1 break-all">TTML, XML или LRC (с бэк-вокалом)</span>
+        </label>
+      </div>
+
+      <!-- Предпросмотр обложки и палитры -->
+      <div class="w-full glass rounded-2xl p-4 flex items-center justify-between gap-4 mb-6">
+        <div class="flex items-center gap-3 min-w-0">
+          <img
+            id="setupCoverPreview"
+            src="https://placehold.co/80x80/16331e/d8d9d2?text=LP"
+            alt="Обложка"
+            class="w-12 h-12 rounded-xl object-cover flex-shrink-0 bg-white/10"
+          />
+          <div class="min-w-0">
+            <div id="setupTrackTitle" class="font-semibold text-sm truncate">Трек не выбран</div>
+            <div class="flex items-center gap-2 mt-1">
+              <span id="bgSwatch" class="w-4 h-4 rounded-full border border-white/30" style="background:#d8d9d2" title="Цвет фона"></span>
+              <span id="textSwatch" class="w-4 h-4 rounded-full border border-white/30" style="background:#16331e" title="Цвет текста"></span>
+              <span class="text-xs text-white/50">Фиксированная пара цветов на весь трек</span>
+            </div>
+          </div>
+        </div>
+        <label class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold cursor-pointer whitespace-nowrap transition">
+          Своя обложка
+          <input id="coverInput" type="file" accept="image/*" class="hidden" />
+        </label>
+      </div>
+
+      <!-- Настройка цветовой пары -->
+      <div class="w-full glass rounded-2xl p-4 mb-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div>
+            <div class="font-semibold text-sm">Цвета оформления</div>
+            <div id="paletteModeLabel" class="text-xs text-white/50 mt-0.5">Автоматически подобраны с обложки</div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="randomColorsBtn" type="button" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold transition">↻ Случайные</button>
+            <button id="autoColorsBtn" type="button" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition">С обложки</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="flex items-center justify-between gap-2 rounded-xl bg-black/20 px-3 py-2.5 cursor-pointer">
+            <span class="text-xs text-white/75">Фон</span>
+            <input id="bgColorInput" type="color" value="#d7ddd2" class="color-picker" aria-label="Цвет фона" />
+          </label>
+          <label class="flex items-center justify-between gap-2 rounded-xl bg-black/20 px-3 py-2.5 cursor-pointer">
+            <span class="text-xs text-white/75">Текст</span>
+            <input id="textColorInput" type="color" value="#163a22" class="color-picker" aria-label="Цвет текста" />
+          </label>
+        </div>
+        <p class="text-[11px] text-white/40 mt-2">Можно выбрать оба цвета вручную. Если оставить автоматический режим, пара будет подобрана по обложке.</p>
+        <div class="mt-4 pt-3 border-t border-white/10">
+          <label for="autoSwapMode" class="block text-xs font-semibold text-white/75 mb-2">Автосмена цветов местами</label>
+          <select id="autoSwapMode" class="w-full rounded-xl bg-black/25 border border-white/10 px-3 py-2.5 text-sm text-white outline-none focus:border-white/30">
+            <option value="none">Никогда — только по кнопке</option>
+            <option value="line">После каждой строчки</option>
+            <option value="word">После каждого слова</option>
+          </select>
+          <p class="text-[11px] text-white/40 mt-2">Меняет местами цвет фона и текста. Настройку можно изменить перед запуском.</p>
+          <label for="colorChangeStyle" class="block text-xs font-semibold text-white/75 mt-4 mb-2">Как менять цвета</label>
+          <select id="colorChangeStyle" class="w-full rounded-xl bg-black/25 border border-white/10 px-3 py-2.5 text-sm text-white outline-none focus:border-white/30">
+            <option value="smooth">Плавно</option>
+            <option value="sharp">Резко</option>
+          </select>
+        </div>
+        <div class="mt-4 pt-3 border-t border-white/10">
+          <label class="flex items-center justify-between gap-3 text-xs font-semibold text-white/75">
+            <span>Партиклы на фоне</span>
+            <input id="particlesEnabled" type="checkbox" class="accent-white w-4 h-4" />
+          </label>
+          <p class="text-[11px] text-white/40 mt-1.5">Ненавязчивые контурные фигуры будут плавно лететь по экрану в одном направлении.</p>
+          <div class="mt-3">
+            <div class="flex items-center justify-between text-xs text-white/70 mb-2"><label for="particleCount">Количество партиклов</label><span id="particleCountValue" class="font-semibold tabular-nums">30</span></div>
+            <input id="particleCount" type="range" min="0" max="100" value="30" class="w-full accent-white" />
+          </div>
+          <div id="particleChoices" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 opacity-50 pointer-events-none">
+            <label class="flex items-center gap-2 rounded-xl bg-black/20 px-3 py-2 text-xs"><input type="checkbox" value="star" checked class="particle-choice accent-white" /> Звезда</label>
+            <label class="flex items-center gap-2 rounded-xl bg-black/20 px-3 py-2 text-xs"><input type="checkbox" value="sun" checked class="particle-choice accent-white" /> Солнце</label>
+            <label class="flex items-center gap-2 rounded-xl bg-black/20 px-3 py-2 text-xs"><input type="checkbox" value="dollar" checked class="particle-choice accent-white" /> Доллар</label>
+            <label class="flex items-center gap-2 rounded-xl bg-black/20 px-3 py-2 text-xs"><input type="checkbox" value="heart" checked class="particle-choice accent-white" /> Сердце</label>
+          </div>
+        </div>
+      </div>
+
+      <div id="statusToast" class="hidden w-full mb-4 px-4 py-2.5 rounded-xl bg-red-500/20 border border-red-400/30 text-red-100 text-xs text-center"></div>
+
+      <button
+        id="startBtn"
+        class="w-full sm:w-auto px-12 py-3.5 rounded-2xl bg-white text-black font-bold text-base shadow-xl hover:bg-white/90 active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed"
+        disabled
+      >
+        Начать
+      </button>
+    </div>
+  </section>
+
+  <!-- ЭКРАН 2: ПОЛНОЭКРАННАЯ КИНЕТИЧЕСКАЯ ТИПОГРАФИКА -->
+  <section id="stageScreen" class="screen hidden-screen">
+    <div id="echoLayer" class="echo-layer"></div>
+    <div id="particleLayer" aria-hidden="true"></div>
+    <div id="stageViewport"></div>
+
+    <!-- Скрывающаяся компактная панель управления -->
+    <div class="floating-hud">
+      <button id="backBtn" class="hud-btn" title="Назад к загрузке">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+        </svg>
+      </button>
+
+      <button id="playPauseBtn" class="hud-btn" title="Пауза / Старт (Пробел)">
+        <svg id="playIcon" class="w-4 h-4 ml-0.5 hidden" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+        <svg id="pauseIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+        </svg>
+      </button>
+
+      <span id="currentTimeLabel" class="text-[11px] tabular-nums opacity-80">0:00</span>
+      <input id="progressBar" type="range" min="0" max="100" value="0" step="0.05" class="hud-slider" />
+      <span id="durationLabel" class="text-[11px] tabular-nums opacity-80">0:00</span>
+
+      <button id="swapColorsBtn" class="hud-btn" title="Поменять цвета местами" aria-label="Поменять цвета местами">↔</button>
+      <button id="fullscreenBtn" class="hud-btn" title="На весь экран">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/>
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <script>
+    const state = {
+      audioUrl: null,
+      coverUrl: null,
+      title: 'Без названия',
+      lyricsData: [],
+      activeLineIndex: -1,
+      activeGroupEl: null,
+      activeMainEls: [],
+      activeBgEls: [],
+      palette: {
+        bg: '#d7ddd2',
+        text: '#163a22',
+        glow: 'rgba(22, 58, 34, 0.12)'
+      },
+      paletteLight: null,
+      paletteDark: null,
+      paletteMode: 'light',
+      paletteSource: 'auto',
+      autoSwapMode: 'none',
+      particlesEnabled: false,
+      particleCount: 30,
+      colorChangeStyle: 'smooth',
+      particleTypes: ['star', 'sun', 'dollar', 'heart'],
+      particleRaf: null,
+      echoEnabled: true,
+      rafId: null
+    };
+
+    const audio = document.getElementById('audioPlayer');
+    const setupScreen = document.getElementById('setupScreen');
+    const stageScreen = document.getElementById('stageScreen');
+    const stageViewport = document.getElementById('stageViewport');
+    const echoLayer = document.getElementById('echoLayer');
+    const audioInput = document.getElementById('audioInput');
+    const lyricsInput = document.getElementById('lyricsInput');
+    const coverInput = document.getElementById('coverInput');
+    const audioDropzone = document.getElementById('audioDropzone');
+    const lyricsDropzone = document.getElementById('lyricsDropzone');
+    const audioFileLabel = document.getElementById('audioFileLabel');
+    const lyricsFileLabel = document.getElementById('lyricsFileLabel');
+    const setupCoverPreview = document.getElementById('setupCoverPreview');
+    const setupTrackTitle = document.getElementById('setupTrackTitle');
+    const bgSwatch = document.getElementById('bgSwatch');
+    const textSwatch = document.getElementById('textSwatch');
+    const statusToast = document.getElementById('statusToast');
+    const bgColorInput = document.getElementById('bgColorInput');
+    const textColorInput = document.getElementById('textColorInput');
+    const randomColorsBtn = document.getElementById('randomColorsBtn');
+    const autoColorsBtn = document.getElementById('autoColorsBtn');
+    const paletteModeLabel = document.getElementById('paletteModeLabel');
+    const autoSwapMode = document.getElementById('autoSwapMode');
+    const colorChangeStyle = document.getElementById('colorChangeStyle');
+    const particleCountInput = document.getElementById('particleCount');
+    const particleCountValue = document.getElementById('particleCountValue');
+    const swapColorsBtn = document.getElementById('swapColorsBtn');
+    const particlesEnabledInput = document.getElementById('particlesEnabled');
+    const particleChoices = document.getElementById('particleChoices');
+    const particleLayer = document.getElementById('particleLayer');
+
+    const startBtn = document.getElementById('startBtn');
+    const backBtn = document.getElementById('backBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const playIcon = document.getElementById('playIcon');
+    const pauseIcon = document.getElementById('pauseIcon');
+    const progressBar = document.getElementById('progressBar');
+    const currentTimeLabel = document.getElementById('currentTimeLabel');
+    const durationLabel = document.getElementById('durationLabel');
+
+    // Оставляем только буквы, цифры и обычные круглые скобки.
+    // Любые знаки препинания и прочие символы становятся разделителями слов.
+    function cleanLyricText(value) {
+      return String(value || '')
+        .replace(/[^\p{L}\p{N}()\s]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function showStatus(msg) {
+      statusToast.textContent = msg;
+      statusToast.classList.remove('hidden');
+      setTimeout(() => statusToast.classList.add('hidden'), 4500);
+    }
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    // Выбираем доминирующий выразительный оттенок обложки, а не усредняем все пиксели.
+    // Фон делаем мягким оттенком выбранного цвета, чтобы текст оставался читаемым.
+    function extractSinglePalette(imgUrl) {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          canvas.width = 96;
+          canvas.height = 96;
+          ctx.drawImage(img, 0, 0, 96, 96);
+          const pixels = ctx.getImageData(0, 0, 96, 96).data;
+          const hueBuckets = new Array(24).fill(0);
+          const satBuckets = new Array(24).fill(0);
+          const lightBuckets = new Array(24).fill(0);
+
+          for (let i = 0; i < pixels.length; i += 4) {
+            const r = pixels[i] / 255, g = pixels[i + 1] / 255, b = pixels[i + 2] / 255;
+            const max = Math.max(r, g, b), min = Math.min(r, g, b);
+            const delta = max - min;
+            const light = (max + min) / 2;
+            if (delta < 0.075 || light < 0.12 || light > 0.94) continue;
+            const sat = delta / (1 - Math.abs(2 * light - 1) || 1);
+            let hue = 0;
+            if (max === r) hue = 60 * (((g - b) / delta) % 6);
+            else if (max === g) hue = 60 * ((b - r) / delta + 2);
+            else hue = 60 * ((r - g) / delta + 4);
+            if (hue < 0) hue += 360;
+
+            const bucket = Math.floor(hue / 15) % 24;
+            // Насыщенные цвета получают больший вес, но частые оттенки тоже учитываются.
+            const weight = Math.pow(sat, 1.35) * (0.65 + (1 - Math.abs(light - 0.52)) * 0.35);
+            hueBuckets[bucket] += weight;
+            satBuckets[bucket] += sat * weight;
+            lightBuckets[bucket] += light * weight;
+          }
+
+          let winner = hueBuckets.indexOf(Math.max(...hueBuckets));
+          if (hueBuckets[winner] === 0) winner = 0;
+          const hue = winner * 15 + 7.5;
+          const avgSat = satBuckets[winner] ? satBuckets[winner] / hueBuckets[winner] : 0.45;
+          const avgLight = lightBuckets[winner] ? lightBuckets[winner] / hueBuckets[winner] : 0.5;
+          const bgSat = Math.max(24, Math.min(48, Math.round(25 + avgSat * 22)));
+          const bgLight = avgLight < 0.32 ? 88 : 91;
+          const bgHex = `hsl(${Math.round(hue)}, ${bgSat}%, ${bgLight}%)`;
+          const textHex = `hsl(${Math.round(hue)}, ${Math.max(28, Math.round(bgSat * 0.9))}%, 19%)`;
+          const darkBg = `hsl(${Math.round(hue)}, ${Math.max(28, Math.round(bgSat * 0.75))}%, 13%)`;
+          const darkText = `hsl(${Math.round(hue)}, 35%, 91%)`;
+
+          state.paletteLight = {
+            bg: bgHex,
+            text: textHex,
+            glow: `hsla(${Math.round(hue)}, ${bgSat}%, 25%, .13)`
+          };
+          state.paletteDark = {
+            bg: darkBg,
+            text: darkText,
+            glow: `hsla(${Math.round(hue)}, ${bgSat}%, 70%, .12)`
+          };
+          if (state.paletteSource === 'auto') {
+            state.paletteMode = 'light';
+            state.palette = state.paletteLight;
+            applyPalette();
+            paletteModeLabel.textContent = 'Автоматически подобраны с обложки';
+          }
+        } catch (e) {
+          console.warn('Не удалось извлечь палитру обложки:', e);
+        }
+      };
+      img.onerror = () => showStatus('Не удалось прочитать обложку для подбора цвета');
+      img.src = imgUrl;
+    }
+
+    function applyPalette() {
+      document.documentElement.style.setProperty('--color-transition-duration', state.colorChangeStyle === 'sharp' ? '0s' : '0.6s');
+      document.documentElement.style.setProperty('--bg-color', state.palette.bg);
+      document.documentElement.style.setProperty('--text-color', state.palette.text);
+      document.documentElement.style.setProperty('--bg-accent-glow', state.palette.glow);
+      bgSwatch.style.backgroundColor = state.palette.bg;
+      textSwatch.style.backgroundColor = state.palette.text;
+      bgColorInput.value = colorToHex(state.palette.bg);
+      textColorInput.value = colorToHex(state.palette.text);
+    }
+
+    function colorToHex(color) {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = color;
+      const normalized = ctx.fillStyle;
+      if (/^#[0-9a-f]{6}$/i.test(normalized)) return normalized;
+      ctx.fillStyle = normalized;
+      ctx.fillRect(0, 0, 1, 1);
+      const data = ctx.getImageData(0, 0, 1, 1).data;
+      return '#' + Array.from(data).slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('');
+    }
+
+    function hexToRgb(hex) {
+      return { r: parseInt(hex.slice(1, 3), 16), g: parseInt(hex.slice(3, 5), 16), b: parseInt(hex.slice(5, 7), 16) };
+    }
+
+    function setManualPalette(bg, text, label = 'Выбраны вручную') {
+      const bgRgb = hexToRgb(bg);
+      state.paletteSource = 'manual';
+      state.paletteLight = {
+        bg, text,
+        glow: `rgba(${bgRgb.r}, ${bgRgb.g}, ${bgRgb.b}, .13)`
+      };
+      state.paletteDark = {
+        bg: text,
+        text: bg,
+        glow: 'rgba(255,255,255,.10)'
+      };
+      state.paletteMode = 'light';
+      state.palette = state.paletteLight;
+      paletteModeLabel.textContent = label;
+      applyPalette();
+    }
+
+    function swapPaletteColors(palette) {
+      if (!palette) return palette;
+      const bg = palette.bg;
+      const text = palette.text;
+      return { ...palette, bg: text, text: bg, glow: 'rgba(255,255,255,.12)' };
+    }
+
+    function swapColors() {
+      // Меняем именно местами выбранные цвета, сохраняя режим C для переключения темы.
+      if (!state.paletteLight) state.paletteLight = { ...state.palette };
+      if (!state.paletteDark) state.paletteDark = swapPaletteColors(state.paletteLight);
+      state.paletteLight = swapPaletteColors(state.paletteLight);
+      state.paletteDark = swapPaletteColors(state.paletteDark);
+      state.palette = state.paletteMode === 'dark' ? state.paletteDark : state.paletteLight;
+      applyPalette();
+    }
+
+    autoSwapMode.addEventListener('change', () => {
+      state.autoSwapMode = autoSwapMode.value;
+    });
+    colorChangeStyle.addEventListener('change', () => {
+      state.colorChangeStyle = colorChangeStyle.value;
+      applyPalette();
+    });
+    swapColorsBtn.addEventListener('click', swapColors);
+
+    const particleSvg = {
+      star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+      sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>',
+      dollar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
+      heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>'
+    };
+
+    function updateParticleControls() {
+      particleChoices.classList.toggle('opacity-50', !particlesEnabledInput.checked);
+      particleChoices.classList.toggle('pointer-events-none', !particlesEnabledInput.checked);
+      state.particlesEnabled = particlesEnabledInput.checked;
+      state.particleTypes = Array.from(document.querySelectorAll('.particle-choice:checked')).map(el => el.value);
+      if (!stageScreen.classList.contains('hidden-screen')) createParticles();
+    }
+    particlesEnabledInput.addEventListener('change', updateParticleControls);
+    document.querySelectorAll('.particle-choice').forEach(el => el.addEventListener('change', updateParticleControls));
+    particleCountInput.addEventListener('input', () => {
+      state.particleCount = Number(particleCountInput.value);
+      particleCountValue.textContent = String(state.particleCount);
+      if (!stageScreen.classList.contains('hidden-screen')) createParticles();
+    });
+
+    function createParticles() {
+      stopParticles();
+      particleLayer.innerHTML = '';
+      if (!state.particlesEnabled || !state.particleTypes.length) return;
+      const count = Math.max(0, Math.min(100, Number(state.particleCount) || 0));
+      if (!count) return;
+      // Равномерно распределяем общее количество между выбранными типами.
+      const types = state.particleTypes;
+      const quotas = types.map((type, index) => ({ type, count: Math.floor(count / types.length) + (index < count % types.length ? 1 : 0) }));
+      const particlePlan = quotas.flatMap(item => Array(item.count).fill(item.type));
+      // Перемешиваем порядок, чтобы одинаковые фигуры не собирались группами.
+      for (let i = particlePlan.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [particlePlan[i], particlePlan[j]] = [particlePlan[j], particlePlan[i]]; }
+      for (let i = 0; i < particlePlan.length; i++) {
+        const type = particlePlan[i];
+        const particle = document.createElement('div');
+        particle.className = 'floating-particle';
+        particle.innerHTML = particleSvg[type];
+        particle.style.setProperty('--px', `${Math.random() * 105 - 5}vw`);
+        particle.style.setProperty('--py', `${Math.random() * 115 - 8}vh`);
+        particle.style.setProperty('--ps', `${16 + Math.random() * 27}px`);
+        particle.style.setProperty('--po', `${0.16 + Math.random() * 0.28}`);
+        particle.style.setProperty('--pd', `${22 + Math.random() * 28}s`);
+        particle.style.setProperty('--pdelay', `${-Math.random() * 45}s`);
+        particleLayer.appendChild(particle);
+      }
+    }
+    function stopParticles() {
+      if (state.particleRaf) cancelAnimationFrame(state.particleRaf);
+      state.particleRaf = null;
+      particleLayer.innerHTML = '';
+    }
+
+    function randomColors() {
+      // Случайная гармоничная пара: мягкий светлый фон и контрастный оттенок текста.
+      const hue = Math.floor(Math.random() * 360);
+      const schemes = [0, 24, 32, 150, 180, 210];
+      const offset = schemes[Math.floor(Math.random() * schemes.length)];
+      const textHue = (hue + offset) % 360;
+      const bgSat = 28 + Math.floor(Math.random() * 25);
+      const textSat = 38 + Math.floor(Math.random() * 30);
+      const bg = hslToHex(hue, bgSat, 91);
+      const text = hslToHex(textHue, textSat, 19 + Math.floor(Math.random() * 9));
+      setManualPalette(bg, text, 'Случайная гармоничная пара');
+    }
+
+    function hslToHex(h, s, l) {
+      s /= 100; l /= 100;
+      const k = n => (n + h / 30) % 12;
+      const a = s * Math.min(l, 1 - l);
+      const f = n => {
+        const color = l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+        return Math.round(255 * color).toString(16).padStart(2, '0');
+      };
+      return `#${f(0)}${f(8)}${f(4)}`;
+    }
+
+    bgColorInput.addEventListener('input', () => setManualPalette(bgColorInput.value, textColorInput.value));
+    textColorInput.addEventListener('input', () => setManualPalette(bgColorInput.value, textColorInput.value));
+    randomColorsBtn.addEventListener('click', randomColors);
+    autoColorsBtn.addEventListener('click', () => {
+      state.paletteSource = 'auto';
+      if (state.coverUrl) {
+        paletteModeLabel.textContent = 'Подбираем цвета с обложки…';
+        extractSinglePalette(state.coverUrl);
+      } else {
+        state.paletteLight = null;
+        state.paletteDark = null;
+        state.paletteMode = 'light';
+        state.palette = { bg: '#d7ddd2', text: '#163a22', glow: 'rgba(22, 58, 34, .12)' };
+        applyPalette();
+        paletteModeLabel.textContent = 'Загрузите трек с обложкой для автоподбора';
+      }
+    });
+
+    function parseTimecode(str) {
+      if (!str) return null;
+      str = str.trim();
+      if (str.endsWith('ms')) return parseFloat(str) / 1000;
+      if (str.endsWith('s')) return parseFloat(str);
+      const parts = str.split(':').map(Number);
+      if (parts.some(isNaN)) return null;
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      if (parts.length === 1) return parts[0];
+      return null;
+    }
+
+    function parseTTML(xmlText) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlText, 'text/xml');
+      if (doc.getElementsByTagName('parsererror').length) throw new Error('Некорректный XML');
+      let pNodes = Array.from(doc.getElementsByTagNameNS('http://www.w3.org/ns/ttml', 'p'));
+      if (!pNodes.length) pNodes = Array.from(doc.getElementsByTagName('p'));
+      const lines = [];
+
+      function isBgSpan(el) {
+        if (!el || el.nodeType !== 1) return false;
+        const roleNS = el.getAttributeNS('http://www.w3.org/ns/ttml#metadata', 'role');
+        const roleAttr = el.getAttribute('ttm:role') || el.getAttribute('role') || roleNS || '';
+        return roleAttr.toLowerCase().includes('x-bg');
+      }
+
+      pNodes.forEach((p) => {
+        const lineBegin = parseTimecode(p.getAttribute('begin'));
+        const lineEnd = parseTimecode(p.getAttribute('end'));
+        if (lineBegin === null) return;
+
+        const mainWords = [];
+        const bgWords = [];
+        let bgFallbackText = '';
+
+        function walk(node, inBg) {
+          if (node.nodeType === 1) {
+            const localName = (node.localName || node.nodeName || '').toLowerCase();
+            const nowBg = inBg || isBgSpan(node);
+
+            if (localName === 'span' && node.getAttribute('begin') !== null && node.children.length === 0) {
+              const txt = cleanLyricText(node.textContent);
+              if (!txt) return;
+              const wb = parseTimecode(node.getAttribute('begin'));
+              const we = parseTimecode(node.getAttribute('end'));
+              const wordObj = {
+                text: txt,
+                begin: wb !== null ? wb : lineBegin,
+                end: we !== null ? we : (lineEnd !== null ? lineEnd : lineBegin + 0.5)
+              };
+              if (nowBg) bgWords.push(wordObj);
+              else mainWords.push(wordObj);
+              return;
+            }
+            Array.from(node.childNodes).forEach((child) => walk(child, nowBg));
+          } else if (node.nodeType === 3 && inBg) {
+            const t = cleanLyricText(node.textContent);
+            if (t) bgFallbackText += (bgFallbackText ? ' ' : '') + t;
+          }
+        }
+
+        walk(p, isBgSpan(p));
+
+        const mainText = mainWords.length > 0
+          ? mainWords.map((w) => w.text).join(' ')
+          : Array.from(p.childNodes)
+              .filter((n) => !(n.nodeType === 1 && isBgSpan(n)))
+              .map((n) => n.textContent)
+              .join(' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+        const cleanedMainText = cleanLyricText(mainText);
+
+        mainWords.forEach(w => { w.text = cleanLyricText(w.text); });
+        bgWords.forEach(w => { w.text = cleanLyricText(w.text); });
+        const bgText = cleanLyricText(bgWords.length > 0 ? bgWords.map((w) => w.text).join(' ') : bgFallbackText);
+
+        if (!cleanedMainText && !bgText) return;
+
+        const allBegins = [lineBegin, ...mainWords.map((w) => w.begin), ...bgWords.map((w) => w.begin)];
+        const allEnds = [lineEnd, ...mainWords.map((w) => w.end), ...bgWords.map((w) => w.end)].filter((v) => v !== null);
+        const computedBegin = Math.min(...allBegins);
+        const computedEnd = allEnds.length ? Math.max(...allEnds) : computedBegin + 3.5;
+
+        lines.push({
+          begin: computedBegin,
+          end: computedEnd,
+          text: cleanedMainText,
+          words: mainWords.filter(w => w.text),
+          bgText: bgText,
+          bgWords: bgWords.filter(w => w.text)
+        });
+      });
+
+      lines.sort((a, b) => a.begin - b.begin);
+      for (let i = 0; i < lines.length; i++) {
+        if (!lines[i].end || lines[i].end <= lines[i].begin) {
+          lines[i].end = lines[i + 1] ? lines[i + 1].begin : lines[i].begin + 4;
+        }
+      }
+      return lines;
+    }
+
+    function parseLRC(lrcText) {
+      const lines = [];
+      const rows = lrcText.split(/\r?\n/);
+      const timeRegex = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+
+      rows.forEach((row) => {
+        const matches = [...row.matchAll(timeRegex)];
+        if (matches.length === 0) return;
+        const text = cleanLyricText(row.replace(timeRegex, ''));
+        if (!text) return;
+
+        const bgMatch = text.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+        const mainText = bgMatch && bgMatch[1].trim() ? bgMatch[1].trim() : text;
+        const bgText = bgMatch && bgMatch[1].trim() ? bgMatch[2].trim() : '';
+
+        matches.forEach((m) => {
+          const min = parseInt(m[1], 10);
+          const sec = parseInt(m[2], 10);
+          const ms = m[3] ? parseInt(m[3].padEnd(3, '0'), 10) : 0;
+          const time = min * 60 + sec + ms / 1000;
+          lines.push({
+            begin: time,
+            end: time + 3.5,
+            text: mainText,
+            words: [],
+            bgText: bgText,
+            bgWords: []
+          });
+        });
+      });
+
+      lines.sort((a, b) => a.begin - b.begin);
+      for (let i = 0; i < lines.length - 1; i++) {
+        lines[i].end = lines[i + 1].begin;
+      }
+      if (lines.length) lines[lines.length - 1].end = lines[lines.length - 1].begin + 4;
+      lines.forEach(line => {
+        const duration = Math.max(.25, line.end - line.begin);
+        line.words.forEach((word, i) => {
+          word.begin = line.begin + duration * i / Math.max(1, line.words.length);
+          word.end = line.begin + duration * (i + 1) / Math.max(1, line.words.length);
+        });
+      });
+      return lines;
+    }
+
+    function handleAudioFile(file) {
+      if (!file) return;
+      if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+      state.audioUrl = URL.createObjectURL(file);
+      audio.src = state.audioUrl;
+
+      state.title = file.name.replace(/\.[^/.]+$/, '');
+      audioFileLabel.textContent = file.name;
+      setupTrackTitle.textContent = state.title;
+      startBtn.disabled = false;
+
+      if (window.jsmediatags) {
+        window.jsmediatags.read(file, {
+          onSuccess: (tag) => {
+            const { title, picture } = tag.tags;
+            if (title) {
+              state.title = title;
+              setupTrackTitle.textContent = title;
+            }
+            if (picture) {
+              let base64 = '';
+              for (let i = 0; i < picture.data.length; i++) {
+                base64 += String.fromCharCode(picture.data[i]);
+              }
+              const dataUrl = `data:${picture.format};base64,${window.btoa(base64)}`;
+              state.coverUrl = dataUrl;
+              setupCoverPreview.src = dataUrl;
+              extractSinglePalette(dataUrl);
+            }
+          },
+          onError: () => {}
+        });
+      }
+    }
+
+    function handleLyricsFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const content = e.target.result;
+        const lower = file.name.toLowerCase();
+        try {
+          state.lyricsData = lower.endsWith('.lrc') ? parseLRC(content) : parseTTML(content);
+          lyricsFileLabel.textContent = `${file.name} (${state.lyricsData.length} строк)`;
+          if (state.lyricsData.length === 0) {
+            showStatus('Не удалось найти таймкоды в файле текста.');
+          }
+        } catch (err) {
+          showStatus('Ошибка чтения файла текста.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function handleCoverFile(file) {
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      state.coverUrl = url;
+      setupCoverPreview.src = url;
+      extractSinglePalette(url);
+    }
+
+    audioInput.addEventListener('change', (e) => handleAudioFile(e.target.files[0]));
+    lyricsInput.addEventListener('change', (e) => handleLyricsFile(e.target.files[0]));
+    coverInput.addEventListener('change', (e) => handleCoverFile(e.target.files[0]));
+
+    function setupDropzone(el, handler) {
+      ['dragenter', 'dragover'].forEach((ev) => {
+        el.addEventListener(ev, (e) => {
+          e.preventDefault();
+          el.classList.add('dragover');
+        });
+      });
+      ['dragleave', 'drop'].forEach((ev) => {
+        el.addEventListener(ev, (e) => {
+          e.preventDefault();
+          el.classList.remove('dragover');
+        });
+      });
+      el.addEventListener('drop', (e) => {
+        const file = e.dataTransfer.files[0];
+        if (file) handler(file);
+      });
+    }
+
+    setupDropzone(audioDropzone, handleAudioFile);
+    setupDropzone(lyricsDropzone, handleLyricsFile);
+
+    // Детерминированный псевдорандом по индексу, чтобы кластеры выглядели стильно и стабильно
+    function seeded(seed) {
+      const x = Math.sin(seed * 9301 + 49297) * 233280;
+      return x - Math.floor(x);
+    }
+
+    // Построение кинетической группы для текущей строки
+
+    function mountKineticGroup(line, lineIdx) {
+      if (state.activeGroupEl) {
+        const previous = state.activeGroupEl;
+        previous.classList.add('group-exit');
+        previous.querySelectorAll('.kinetic-word').forEach(el => el.classList.add('word-exit'));
+        setTimeout(() => previous.remove(), 650);
+      }
+
+      const group = document.createElement('div');
+      group.className = 'kinetic-group';
+      const cluster = document.createElement('div');
+      cluster.className = 'kinetic-main-cluster';
+      group.appendChild(cluster);
+
+      const rawWords = line.words && line.words.length
+        ? line.words
+        : cleanLyricText(line.text).split(/\s+/).filter(Boolean).map((text, i, arr) => ({
+            text,
+            begin: line.begin + ((Math.max(.15, line.end - line.begin) * i) / Math.max(1, arr.length)),
+            end: line.begin + ((Math.max(.15, line.end - line.begin) * (i + 1)) / Math.max(1, arr.length))
+          }));
+
+      // Tokenize text-only TTML/LRC lines without relying on fixed phrase coordinates.
+      const words = rawWords.map((w, i) => ({
+        text: cleanLyricText(w.text),
+        begin: Number.isFinite(w.begin) ? w.begin :
+          line.begin + ((Math.max(.15, line.end - line.begin) * i) / Math.max(1, rawWords.length)),
+        end: Number.isFinite(w.end) ? w.end : line.end
+      })).filter(w => w.text);
+
+      const width = Math.max(280, Math.min(window.innerWidth * .78, 1180));
+      const height = Math.max(180, Math.min(window.innerHeight * .58, 620));
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const seed = (n) => {
+        const x = Math.sin((lineIdx + 17) * 127.1 + (n + 3) * 311.7) * 43758.5453;
+        return x - Math.floor(x);
+      };
+      const count = words.length;
+      const charCount = words.reduce((n, w) => n + w.text.length, 0);
+      const base = Math.min(width / Math.max(5.5, Math.sqrt(charCount) * 1.08),
+                             height / Math.max(2.2, Math.sqrt(count) * .9));
+      const baseSize = Math.max(22, Math.min(112, base * 1.12));
+      const sizes = words.map((w, i) => {
+        const lengthWeight = Math.min(1.28, .82 + Math.sqrt(w.text.length) * .11);
+        const variation = .78 + seed(i) * .56;
+        return Math.max(19, baseSize * lengthWeight * variation);
+      });
+
+      // Pack the largest words first into a bounded area. Every box is measured
+      // with the active font; no lyric-specific coordinates or phrase templates.
+      let placed = null;
+      let scale = 1;
+      for (let attempt = 0; attempt < 8 && !placed; attempt++, scale *= .88) {
+        const order = words.map((w, i) => i).sort((a, b) => sizes[b] - sizes[a]);
+        const boxes = [];
+        let success = true;
+        for (const idx of order) {
+          const word = words[idx];
+          const fs = sizes[idx] * scale;
+          ctx.font = `500 ${fs}px Inter, Arial, sans-serif`;
+          const measured = ctx.measureText(word.text);
+          const w = Math.ceil(measured.width + fs * .10);
+          const h = Math.ceil(fs * 1.10);
+          const candidates = [];
+          // Golden-angle spiral, with a gentle deterministic offset per word.
+          const phase = seed(idx) * Math.PI * 2;
+          for (let k = 0; k < 900; k++) {
+            const radius = k === 0 ? 0 : 7.2 * Math.sqrt(k);
+            const angle = phase + k * 2.399963229728653;
+            candidates.push({
+              x: width / 2 + Math.cos(angle) * radius - w / 2,
+              y: height / 2 + Math.sin(angle) * radius * .67 - h / 2
+            });
+          }
+          let chosen = null;
+          for (const c of candidates) {
+            if (c.x < 0 || c.y < 0 || c.x + w > width || c.y + h > height) continue;
+            const pad = Math.max(5, fs * .07);
+            const hit = boxes.some(b =>
+              c.x < b.x + b.w + pad && c.x + w + pad > b.x &&
+              c.y < b.y + b.h + pad && c.y + h + pad > b.y
+            );
+            if (!hit) { chosen = { x:c.x, y:c.y, w, h, fs, idx }; break; }
+          }
+          if (!chosen) { success = false; break; }
+          boxes.push(chosen);
+        }
+        if (success) placed = boxes;
+      }
+
+      // Very long lines still fit: compact measured words into balanced rows.
+      if (!placed) {
+        placed = [];
+        let x = 0, y = 0, rowH = 0;
+        const maxW = width * .94;
+        words.forEach((word, idx) => {
+          let fs = Math.max(17, sizes[idx] * .62);
+          ctx.font = `500 ${fs}px Inter, Arial, sans-serif`;
+          let w = ctx.measureText(word.text).width + fs * .12;
+          let h = fs * 1.08;
+          if (x + w > maxW) { x = 0; y += rowH + 8; rowH = 0; }
+          placed.push({ idx, x, y, w, h, fs });
+          x += w + 9; rowH = Math.max(rowH, h);
+        });
+        const totalH = y + rowH;
+        placed.forEach(b => { b.y += (height - totalH) / 2; b.x += (width - Math.min(maxW, x)) / 2; });
+      }
+
+      // Center the occupied bounds as a single composition.
+      const minX = Math.min(...placed.map(b => b.x));
+      const maxX = Math.max(...placed.map(b => b.x + b.w));
+      const minY = Math.min(...placed.map(b => b.y));
+      const maxY = Math.max(...placed.map(b => b.y + b.h));
+      const offsetX = (width - (maxX - minX)) / 2 - minX;
+      const offsetY = (height - (maxY - minY)) / 2 - minY;
+
+      const mainItems = [];
+      placed.forEach(box => {
+        const word = words[box.idx];
+        const el = document.createElement('span');
+        el.className = 'kinetic-word';
+        el.textContent = word.text;
+        el.style.fontSize = `${box.fs}px`;
+        el.style.left = `${(window.innerWidth - width) / 2 + offsetX + box.x}px`;
+        el.style.top = `${(window.innerHeight - height) / 2 + offsetY + box.y}px`;
+        el.style.setProperty('--from-x', `${(seed(box.idx + 5) - .5) * 38}px`);
+        el.style.setProperty('--from-y', `${18 + seed(box.idx + 15) * 28}px`);
+        el.style.transitionDelay = `${Math.min(120, seed(box.idx + 27) * 90)}ms`;
+        cluster.appendChild(el);
+        mainItems.push({ el, begin: word.begin, swapped: false });
+      });
+
+      // Blurred, oversized background words mirror the phrase like the reference.
+      const echoes = words.filter((w, i) => i === 0 || i === Math.floor(words.length / 2) || i === words.length - 1);
+      Array.from(echoLayer.children).forEach(el => {
+        el.classList.remove('echo-visible');
+        setTimeout(() => el.remove(), 1100);
+      });
+      ['echo-top-left','echo-bottom-right','echo-top-right'].forEach((pos, i) => {
+        if (!echoes[i]) return;
+        const el = document.createElement('div');
+        el.className = `echo-word ${pos}`;
+        el.textContent = echoes[i].text;
+        echoLayer.appendChild(el);
+        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('echo-visible')));
+      });
+
+      // Backing vocals are independently laid out, smaller and quieter.
+      const bgItems = [];
+      const bgWords = line.bgWords && line.bgWords.length
+        ? line.bgWords
+        : cleanLyricText(line.bgText).split(/\s+/).filter(Boolean).map((text, i, arr) => ({
+            text, begin: line.begin + ((line.end-line.begin) * i / Math.max(1,arr.length))
+          }));
+      if (bgWords.length) {
+        const bg = document.createElement('div');
+        bg.className = 'kinetic-bg-cluster';
+        group.appendChild(bg);
+        const bgBase = Math.max(17, Math.min(34, baseSize * .38));
+        let bx = 0, by = height * .78, rowHeight = 0;
+        bgWords.forEach((w, i) => {
+          ctx.font = `400 ${bgBase}px Inter, Arial, sans-serif`;
+          const bw = ctx.measureText(w.text).width;
+          if (bx + bw > width * .9) { bx = 0; by += rowHeight + 4; rowHeight = 0; }
+          const el = document.createElement('span');
+          el.className = 'kinetic-word';
+          el.textContent = w.text;
+          el.style.fontSize = `${bgBase}px`;
+          el.style.left = `${(window.innerWidth-width)/2 + bx}px`;
+          el.style.top = `${(window.innerHeight-height)/2 + by}px`;
+          bg.appendChild(el);
+          bgItems.push({ el, begin: Number.isFinite(w.begin) ? w.begin : line.begin });
+          bx += bw + 10; rowHeight = Math.max(rowHeight, bgBase);
+        });
+      }
+
+      stageViewport.appendChild(group);
+      state.activeGroupEl = group;
+      state.activeMainEls = mainItems;
+      state.activeBgEls = bgItems;
+
+    }
+
+    function startSyncLoop() {
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+
+      function tick() {
+        const t = audio.currentTime;
+
+        if (audio.duration) {
+          progressBar.value = t;
+          currentTimeLabel.textContent = formatTime(t);
+        }
+
+        const lines = state.lyricsData;
+        if (lines.length > 0) {
+          let newActive = -1;
+          for (let i = 0; i < lines.length; i++) {
+            if (t >= lines[i].begin && t < lines[i].end) {
+              newActive = i;
+              break;
+            }
+          }
+          // A line is active only during its own timing window.
+          // This prevents the previous phrase from sticking on screen between lines.
+
+
+          if (newActive !== state.activeLineIndex) {
+            state.activeLineIndex = newActive;
+            if (newActive >= 0) {
+              if (state.autoSwapMode === 'line') swapColors();
+              mountKineticGroup(lines[newActive], newActive);
+            } else if (state.activeGroupEl) {
+              state.activeGroupEl.classList.add('group-exit');
+              state.activeGroupEl = null;
+              state.activeMainEls = [];
+              state.activeBgEls = [];
+            }
+          }
+
+          // Мгновенно показываем слова, как только наступил их таймкод
+          for (let i = 0; i < state.activeMainEls.length; i++) {
+            const item = state.activeMainEls[i];
+            if (t >= item.begin && !item.el.classList.contains('shown')) {
+              item.el.classList.add('shown');
+              if (state.autoSwapMode === 'word' && !item.swapped) {
+                item.swapped = true;
+                swapColors();
+              }
+            }
+          }
+          for (let i = 0; i < state.activeBgEls.length; i++) {
+            const item = state.activeBgEls[i];
+            if (t >= item.begin && !item.el.classList.contains('shown')) {
+              item.el.classList.add('shown');
+            }
+          }
+        }
+
+        state.rafId = requestAnimationFrame(tick);
+      }
+
+      state.rafId = requestAnimationFrame(tick);
+    }
+
+    function stopSyncLoop() {
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+    }
+
+    startBtn.addEventListener('click', () => {
+      if (!state.audioUrl || !state.lyricsData.length) {
+        showStatus('Загрузите аудио и текст с таймкодами.');
+        return;
+      }
+      applyPalette();
+      createParticles();
+      echoLayer.innerHTML = '';
+      stageViewport.innerHTML = '';
+      state.activeLineIndex = -1;
+      state.activeGroupEl = null;
+      setupScreen.classList.add('hidden-screen');
+      stageScreen.classList.remove('hidden-screen');
+      audio.play().catch(() => {});
+      startSyncLoop();
+    });
+
+    backBtn.addEventListener('click', () => {
+      audio.pause();
+      stopSyncLoop();
+      stopParticles();
+      stageScreen.classList.add('hidden-screen');
+      setupScreen.classList.remove('hidden-screen');
+    });
+
+    window.addEventListener('resize', () => {
+      if (!stageScreen.classList.contains('hidden-screen')) createParticles();
+    });
+
+    fullscreenBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    playPauseBtn.addEventListener('click', () => {
+      if (audio.paused) audio.play().catch(() => {});
+      else audio.pause();
+    });
+
+    audio.addEventListener('play', () => {
+      playIcon.classList.add('hidden');
+      pauseIcon.classList.remove('hidden');
+    });
+
+    audio.addEventListener('pause', () => {
+      playIcon.classList.remove('hidden');
+      pauseIcon.classList.add('hidden');
+    });
+
+    audio.addEventListener('loadedmetadata', () => {
+      progressBar.max = audio.duration || 100;
+      durationLabel.textContent = formatTime(audio.duration);
+    });
+
+    progressBar.addEventListener('input', () => {
+      audio.currentTime = parseFloat(progressBar.value);
+      state.activeLineIndex = -1; // пересобрать группу при перемотке
+    });
+
+    function toggleEchoes() {
+      state.echoEnabled = !state.echoEnabled;
+      echoLayer.classList.toggle('echo-hidden', !state.echoEnabled);
+    }
+
+    function togglePalette() {
+      if (!state.paletteLight || !state.paletteDark) {
+        const current = state.palette;
+        state.paletteLight = current;
+        state.paletteDark = {
+          bg: current.text,
+          text: current.bg,
+          glow: 'rgba(235,238,220,.12)'
+        };
+      }
+      state.paletteMode = state.paletteMode === 'dark' ? 'light' : 'dark';
+      state.palette = state.paletteMode === 'dark' ? state.paletteDark : state.paletteLight;
+      applyPalette();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (stageScreen.classList.contains('hidden-screen')) return;
+      const key = (e.key || '').toLowerCase();
+      if ((key === 'c' || key === 'с') && !e.repeat) {
+        e.preventDefault();
+        togglePalette();
+        return;
+      }
+      if ((key === 'v' || key === 'м') && !e.repeat) {
+        e.preventDefault();
+        toggleEchoes();
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (audio.paused) audio.play().catch(() => {});
+        else audio.pause();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      const i = state.activeLineIndex;
+      if (i >= 0 && state.lyricsData[i]) mountKineticGroup(state.lyricsData[i], i);
+    });
+
+    applyPalette();
+  </script>
+</body>
+</html>
