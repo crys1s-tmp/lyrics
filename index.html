@@ -2025,7 +2025,8 @@
       if (e.target && (e.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
       if (e.code === state.keyBindings.swap && !e.repeat) {
         e.preventDefault();
-        togglePalette();
+        // Клавиша выполняет ровно то же действие, что и кнопка ↔ в интерфейсе.
+        swapColors();
         return;
       }
       if (e.code === state.keyBindings.echo && !e.repeat) {
