@@ -665,6 +665,17 @@
   }
 }
 
+.inline-watermark {
+  font-weight: 400;
+  letter-spacing: -0.045em;
+  opacity: 0;
+  z-index: 1;
+}
+
+.inline-watermark.shown {
+  opacity: var(--wm-opacity, 0.25);
+}
+
   </style>
 </head>
 <body>
@@ -953,6 +964,22 @@
         </div>
       </div>
 
+      <div class="mt-4 pt-3 border-t border-white/10">
+          <label class="flex items-center justify-between gap-3 text-xs font-semibold text-white/75 mb-2 cursor-pointer">
+            <span>Водяной знак (@decent_lirycs)</span>
+            <input id="watermarkEnabled" type="checkbox" checked class="accent-white w-4 h-4" />
+          </label>
+          <label for="watermarkFont" class="block text-xs text-white/65 mb-2">Шрифт водяного знака</label>
+          <select id="watermarkFont" class="w-full rounded-xl bg-black/25 border border-white/10 px-3 py-2.5 text-sm text-white outline-none focus:border-white/30">
+            <option value="Inter">Inter (чистый)</option>
+            <option value="Manrope">Manrope (ровный)</option>
+            <option value="Space Grotesk">Space Grotesk (геометрия)</option>
+            <option value="JetBrains Mono">JetBrains Mono (моно)</option>
+            <option value="__text__">Как у текста (на свой страх и риск)</option>
+          </select>
+          <p class="text-[11px] text-white/40 mt-1.5">Для тяжёлых/пиксельных шрифтов размер автоматически уменьшается, но наложения всё равно возможны.</p>
+        </div>
+
       <div id="statusToast" class="hidden w-full mb-4 px-4 py-2.5 rounded-xl bg-red-500/20 border border-red-400/30 text-red-100 text-xs text-center"></div>
 
       <button
@@ -976,6 +1003,8 @@
       <span class="interlude-dot"></span>
       <span class="interlude-dot"></span>
     </div>
+
+    
 
     <!-- Скрывающаяся компактная панель управления -->
     <div class="floating-hud">
@@ -1011,6 +1040,8 @@
     const state = {
       audioUrl: null,
       coverUrl: null,
+      watermarkFont: 'Inter',
+      watermarkEnabled: true,
       title: 'Без названия',
       lyricsData: [],
       activeLineIndex: -1,
@@ -1045,6 +1076,16 @@
     };
 
     const audio = document.getElementById('audioPlayer');
+    function getWatermarkOpacity() {
+      return state.particlesEnabled
+        ? Math.max(0.05, Math.min(1, state.particleOpacity / 100))
+        : 0.25;
+    }
+
+    function syncGapWatermarkOpacity() {
+      const opacity = String(getWatermarkOpacity());
+      document.documentElement.style.setProperty('--wm-opacity', opacity);
+    }
     const setupScreen = document.getElementById('setupScreen');
     const stageScreen = document.getElementById('stageScreen');
     const stageViewport = document.getElementById('stageViewport');
@@ -1094,6 +1135,8 @@
     const particleChoices = document.getElementById('particleChoices');
     const particleLayer = document.getElementById('particleLayer');
 
+    const watermarkFontInput = document.getElementById('watermarkFont');
+    const watermarkEnabledInput = document.getElementById('watermarkEnabled');
     const startBtn = document.getElementById('startBtn');
     const backBtn = document.getElementById('backBtn');
     const fullscreenBtn = document.getElementById('fullscreenBtn');
@@ -1337,6 +1380,23 @@
       textColorInput.value = colorToHex(state.palette.text);
     }
 
+    function rerenderActiveGroup() {
+      if (!stageScreen.classList.contains('hidden-screen')) {
+        const i = state.activeLineIndex;
+        if (i >= 0 && state.lyricsData[i]) mountKineticGroup(state.lyricsData[i], i);
+      }
+    }
+
+    watermarkEnabledInput.addEventListener('change', () => {
+      state.watermarkEnabled = watermarkEnabledInput.checked;
+      rerenderActiveGroup();
+    });
+
+    watermarkFontInput.addEventListener('change', () => {
+      state.watermarkFont = watermarkFontInput.value;
+      rerenderActiveGroup();
+    });
+
     function colorToHex(color) {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
@@ -1416,6 +1476,7 @@
     };
 
     function updateParticleControls() {
+      syncGapWatermarkOpacity();
       particleChoices.classList.toggle('opacity-50', !particlesEnabledInput.checked);
       particleChoices.classList.toggle('pointer-events-none', !particlesEnabledInput.checked);
       state.particlesEnabled = particlesEnabledInput.checked;
@@ -1430,6 +1491,7 @@
       if (!stageScreen.classList.contains('hidden-screen')) createParticles();
     });
     function updateParticleAppearance() {
+      syncGapWatermarkOpacity();
       state.particleSpeed = Number(particleSpeedInput.value);
       state.particleRotationSpeed = Number(particleRotationSpeedInput.value);
       state.particleSize = Number(particleSizeInput.value);
@@ -1660,15 +1722,15 @@
           const l = left.toLowerCase();
           const r = right.toLowerCase();
 
-          // Любой суффикс вида -ing, -ed, -er и т.д. (кроме одиночных местоимений/артиклей слева)
+          // Отдельные местоимения/артикли/предлоги никогда не склеиваем со следующим словом
+          if (FUNCTION_WORDS.has(l) || FUNCTION_WORDS.has(r)) return false;
+
+          // Суффиксы вида -ing, -ed, -er, -ly
           if (SUFFIX_TAILS.has(r) && l.length >= 2) return true;
 
-          // Короткий/незавершённый левый слог (например Har + vey) + не служебное слово справа
-          if (!FUNCTION_WORDS.has(r) && (
-            (left.length <= 3 && right.length >= 2) ||
-            (left.length >= 2 && right.length <= 3 && !/^[aeiou]+$/.test(r))
-          )) {
-            return true;
+          // Короткий слог только если оба куска в нижнем регистре и это не целые слова
+          if (left.length >= 2 && right.length >= 2 && /^[a-z]+$/.test(left) && /^[a-z]+$/.test(right)) {
+            return (left.length <= 3 && r.length <= 4) || (r.length <= 3 && l.length <= 5);
           }
 
           return false;
@@ -1746,7 +1808,7 @@
 
             const syllableJoin = shouldMergeSyllables(prev, word);
 
-            if (prev && (cliticJoin || tinyMeContinuation || contractionTail || syllableJoin || (touches && !word.separatedBefore && likelySyllableContinuation))) {
+            if (prev && (cliticJoin || tinyMeContinuation || contractionTail || syllableJoin)) {
               const rightTrimmed = word.text.trim();
               if (contractionTail) {
                 prev.text = /^['’]/.test(rightTrimmed)
@@ -2285,6 +2347,136 @@
         });
       }
 
+      if (state.watermarkEnabled) {
+        const wmText = '@decent_lirycs';
+        const useTextFont = state.watermarkFont === '__text__';
+        const wmFont = useTextFont ? (state.fontFamily || 'Inter') : (state.watermarkFont || 'Inter');
+        const isRiskyFont = ['Press Start 2P', 'Rubik Mono One', 'Dela Gothic One', 'Unbounded'].includes(wmFont);
+        const fontScale = isRiskyFont ? 0.52 : 0.72;
+        const wmFontSize = Math.max(10, Math.min(isRiskyFont ? 16 : 22, bgBase * fontScale));
+        const wmWeight = useTextFont ? (state.fontBold ? 800 : 500) : 500;
+        const wmStyle = useTextFont && state.fontItalic ? 'italic' : 'normal';
+
+        ctx.font = `${wmStyle} ${wmWeight} ${wmFontSize}px "${wmFont}", Arial, sans-serif`;
+        const wmW = Math.ceil(ctx.measureText(wmText).width + wmFontSize * 0.14);
+        const wmH = Math.ceil(wmFontSize * 0.92);
+        const wmPad = isRiskyFont ? 2 : 4;
+
+        function overlapArea(x, y, w, h, b) {
+          const ix = Math.max(0, Math.min(x + w, b.x + b.w) - Math.max(x, b.x));
+          const iy = Math.max(0, Math.min(y + h, b.y + b.h) - Math.max(y, b.y));
+          return ix * iy;
+        }
+
+        function findGapSpot() {
+          const candidates = [];
+
+          for (let i = 0; i < placed.length; i++) {
+            for (let j = i + 1; j < placed.length; j++) {
+              const a = placed[i];
+              const b = placed[j];
+
+              const left = a.x + a.w < b.x ? a : (b.x + b.w < a.x ? b : null);
+              const right = left === a ? b : (left === b ? a : null);
+              if (left && right) {
+                const gapW = right.x - (left.x + left.w);
+                const overlapTop = Math.max(left.y, right.y);
+                const overlapBot = Math.min(left.y + left.h, right.y + right.h);
+                const overlapH = overlapBot - overlapTop;
+                if (gapW >= wmW + wmPad && overlapH >= wmH * 0.6) {
+                  candidates.push({
+                    x: left.x + left.w + (gapW - wmW) / 2,
+                    y: overlapTop + (overlapH - wmH) / 2,
+                    score: gapW * overlapH
+                  });
+                }
+              }
+
+              const top = a.y + a.h < b.y ? a : (b.y + b.h < a.y ? b : null);
+              const bot = top === a ? b : (top === b ? a : null);
+              if (top && bot) {
+                const gapH = bot.y - (top.y + top.h);
+                const overlapLeft = Math.max(top.x, bot.x);
+                const overlapRight = Math.min(top.x + top.w, bot.x + bot.w);
+                const overlapW = overlapRight - overlapLeft;
+                if (gapH >= wmH + wmPad && overlapW >= wmW * 0.6) {
+                  candidates.push({
+                    x: overlapLeft + (overlapW - wmW) / 2,
+                    y: top.y + top.h + (gapH - wmH) / 2,
+                    score: overlapW * gapH
+                  });
+                }
+              }
+            }
+          }
+
+          const hitsAnyBox = (x, y) => placed.some(b =>
+            x < b.x + b.w + wmPad &&
+            x + wmW + wmPad > b.x &&
+            y < b.y + b.h + wmPad &&
+            y + wmH + wmPad > b.y
+          );
+
+          candidates.sort((a, b) => b.score - a.score);
+          for (const c of candidates) {
+            if (!hitsAnyBox(c.x, c.y)) return c;
+          }
+
+          const innerMinX = minX;
+          const innerMaxX = Math.max(minX, maxX - wmW);
+          const innerMinY = minY;
+          const innerMaxY = Math.max(minY, maxY - wmH);
+          const centerX = (minX + maxX) / 2 - wmW / 2;
+          const centerY = (minY + maxY) / 2 - wmH / 2;
+
+          let best = { x: centerX, y: centerY, overlap: Infinity, dist: Infinity };
+          const stepsX = 22;
+          const stepsY = 16;
+
+          for (let ix = 0; ix <= stepsX; ix++) {
+            const x = innerMaxX > innerMinX
+              ? innerMinX + ((innerMaxX - innerMinX) * ix) / stepsX
+              : centerX;
+            for (let iy = 0; iy <= stepsY; iy++) {
+              const y = innerMaxY > innerMinY
+                ? innerMinY + ((innerMaxY - innerMinY) * iy) / stepsY
+                : centerY;
+
+              let overlap = 0;
+              for (const b of placed) {
+                overlap += overlapArea(x, y, wmW, wmH, b);
+              }
+              const dist = Math.hypot(x - centerX, y - centerY);
+
+              if (overlap < best.overlap || (overlap === best.overlap && dist < best.dist)) {
+                best = { x, y, overlap, dist };
+              }
+            }
+          }
+
+          return { x: best.x, y: best.y };
+        }
+
+        syncGapWatermarkOpacity();
+        const wmSpot = placed.length ? findGapSpot() : { x: 0, y: 0 };
+        const wmEl = document.createElement('span');
+        wmEl.className = 'kinetic-word inline-watermark';
+        wmEl.textContent = wmText;
+        wmEl.style.fontFamily = `"${wmFont}", Arial, sans-serif`;
+        wmEl.style.fontWeight = String(wmWeight);
+        wmEl.style.fontStyle = wmStyle;
+        wmEl.style.fontSize = `${wmFontSize}px`;
+        wmEl.style.left = `${(window.innerWidth - width) / 2 + offsetX + wmSpot.x}px`;
+        wmEl.style.top = `${(window.innerHeight - height) / 2 + offsetY + wmSpot.y}px`;
+        wmEl.style.setProperty('--from-x', '0px');
+        wmEl.style.setProperty('--from-y', '14px');
+        wmEl.style.zIndex = isRiskyFont ? '1' : '4';
+        cluster.appendChild(wmEl);
+        requestAnimationFrame(() => requestAnimationFrame(() => wmEl.classList.add('shown')));
+      }
+
+
+
       stageViewport.appendChild(group);
       // Зафиксировать начальное скрытое состояние до того, как sync-loop
       // добавит .shown первому слову в этом же кадре. Иначе браузер
@@ -2296,100 +2488,105 @@
 
     }
 
-    function startSyncLoop() {
-      const interludeIndicator = document.getElementById('interludeIndicator');
-      if (state.rafId) cancelAnimationFrame(state.rafId);
+function startSyncLoop() {
+  if (state.rafId) cancelAnimationFrame(state.rafId);
 
-      function tick() {
-        const t = audio.currentTime;
+  function tick() {
+    const t = audio.currentTime;
 
-        if (audio.duration) {
-          progressBar.value = t;
-          currentTimeLabel.textContent = formatTime(t);
+    if (audio.duration) {
+      progressBar.value = t;
+      currentTimeLabel.textContent = formatTime(t);
+    }
+
+    const lines = state.lyricsData;
+    if (lines.length > 0) {
+      let newActive = -1;
+      for (let i = 0; i < lines.length; i++) {
+        if (t >= lines[i].begin && t < lines[i].end) {
+          newActive = i;
+          break;
         }
-
-        const lines = state.lyricsData;
-        if (lines.length > 0) {
-          let newActive = -1;
-          for (let i = 0; i < lines.length; i++) {
-            if (t >= lines[i].begin && t < lines[i].end) {
-              newActive = i;
-              break;
-            }
-          }
-
-          // Проверяем, длинная ли сейчас пауза между строчками (> 5 секунд)
-          let isLongGap = false;
-          if (newActive === -1) {
-            let prevLine = null;
-            let nextLine = null;
-            for (let i = 0; i < lines.length; i++) {
-              if (lines[i].end <= t) prevLine = lines[i];
-              if (lines[i].begin > t) {
-                nextLine = lines[i];
-                break;
-              }
-            }
-
-            const gapStart = prevLine ? prevLine.end : 0;
-            const gapEnd = nextLine ? nextLine.begin : (audio.duration || t + 10);
-            const gapDuration = gapEnd - gapStart;
-
-            if (gapDuration > 5 && (gapEnd - t) > 0.35) {
-              isLongGap = true;
-            }
-          }
-
-          if (interludeIndicator) {
-            interludeIndicator.classList.toggle('active', isLongGap);
-          }
-
-          if (newActive !== state.activeLineIndex) {
-            state.activeLineIndex = newActive;
-            if (newActive >= 0) {
-              if (state.autoSwapMode === 'line') swapColors();
-              mountKineticGroup(lines[newActive], newActive);
-            } else if (state.activeGroupEl) {
-              const oldGroup = state.activeGroupEl;
-              oldGroup.classList.add('group-exit');
-              oldGroup.querySelectorAll('.kinetic-word').forEach(el => el.classList.add('word-exit'));
-              setTimeout(() => oldGroup.remove(), 650);
-
-              Array.from(echoLayer.children).forEach(el => {
-                el.classList.remove('echo-visible');
-                setTimeout(() => el.remove(), 1100);
-              });
-
-              state.activeGroupEl = null;
-              state.activeMainEls = [];
-              state.activeBgEls = [];
-            }
-          }
-
-          // Возвращаем пословное появление основного текста и бэк-вокала
-          for (let i = 0; i < state.activeMainEls.length; i++) {
-            const item = state.activeMainEls[i];
-            if (t >= item.begin && !item.el.classList.contains('shown')) {
-              item.el.classList.add('shown');
-              if (state.autoSwapMode === 'word' && !item.swapped) {
-                item.swapped = true;
-                swapColors();
-              }
-            }
-          }
-          for (let i = 0; i < state.activeBgEls.length; i++) {
-            const item = state.activeBgEls[i];
-            if (t >= item.begin && !item.el.classList.contains('shown')) {
-              item.el.classList.add('shown');
-            }
-          }
-        }
-
-        state.rafId = requestAnimationFrame(tick);
       }
 
-      state.rafId = requestAnimationFrame(tick);
+      // Проверяем, длинная ли сейчас пауза между строчками (> 5 секунд)
+      let isLongGap = false;
+      let nextLine = null;
+      if (newActive === -1) {
+        let prevLine = null;
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i].end <= t) prevLine = lines[i];
+          if (lines[i].begin > t) {
+            nextLine = lines[i];
+            break;
+          }
+        }
+
+        const gapStart = prevLine ? prevLine.end : 0;
+        const gapEnd = nextLine ? nextLine.begin : (audio.duration || t + 10);
+        const gapDuration = gapEnd - gapStart;
+
+        if (gapDuration > 5 && (gapEnd - t) > 0.35) {
+          isLongGap = true;
+        }
+      }
+
+      if (interludeIndicator) {
+        interludeIndicator.classList.toggle('active', isLongGap);
+      }
+
+      if (newActive !== state.activeLineIndex) {
+        state.activeLineIndex = newActive;
+        if (newActive >= 0) {
+          if (state.autoSwapMode === 'line') swapColors();
+          mountKineticGroup(lines[newActive], newActive);
+        } else if (state.activeGroupEl) {
+          const oldGroup = state.activeGroupEl;
+          oldGroup.classList.add('group-exit');
+          oldGroup.querySelectorAll('.kinetic-word').forEach(el => el.classList.add('word-exit'));
+          setTimeout(() => oldGroup.remove(), 650);
+
+          Array.from(echoLayer.children).forEach(el => {
+            el.classList.remove('echo-visible');
+            setTimeout(() => el.remove(), 1100);
+          });
+
+          state.activeGroupEl = null;
+          state.activeMainEls = [];
+          state.activeBgEls = [];
+        }
+      }
+
+      const hasActiveGroup = newActive >= 0 || Boolean(state.activeGroupEl);
+      
+
+      // Возвращаем пословное появление основного текста и бэк-вокала
+      for (let i = 0; i < state.activeMainEls.length; i++) {
+        const item = state.activeMainEls[i];
+        if (t >= item.begin && !item.el.classList.contains('shown')) {
+          item.el.classList.add('shown');
+          if (state.autoSwapMode === 'word' && !item.swapped) {
+            item.swapped = true;
+            swapColors();
+          }
+        }
+      }
+      for (let i = 0; i < state.activeBgEls.length; i++) {
+        const item = state.activeBgEls[i];
+        if (t >= item.begin && !item.el.classList.contains('shown')) {
+          item.el.classList.add('shown');
+        }
+      }
+    } else {
+      if (interludeIndicator) interludeIndicator.classList.remove('active');
+      syncGapWatermarkOpacity();
     }
+
+    state.rafId = requestAnimationFrame(tick);
+  }
+
+  state.rafId = requestAnimationFrame(tick);
+}
 
     function stopSyncLoop() {
       if (state.rafId) {
@@ -2579,6 +2776,8 @@
     });
 
     applyPalette();
+
+    syncGapWatermarkOpacity();
   </script>
 </body>
 </html>
