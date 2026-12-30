@@ -9,7 +9,7 @@
   <!-- Шрифт Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500;1,600;1,700;1,800;1,900&family=Manrope:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500;1,600;1,700;1,800&family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500;1,600;1,700;1,800;1,900&family=Oswald:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Bebas+Neue&family=Onest:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500;1,600;1,700;1,800&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bad+Script&family=Bebas+Neue&family=Caveat:wght@400..700&family=Cormorant+Garamond:ital,wght@0,400..700;1,400..700&family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&family=Dela+Gothic+One&family=Inter:ital,wght@0,400..900;1,400..900&family=JetBrains+Mono:ital,wght@0,400..800;1,400..800&family=Kelly+Slab&family=Manrope:wght@400..800&family=Marck+Script&family=Montserrat:ital,wght@0,400..900;1,400..900&family=Onest:wght@400..800&family=Oswald:wght@400..700&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Press+Start+2P&family=Rubik+Mono+One&family=Russo+One&family=Space+Grotesk:wght@400..700&family=Unbounded:wght@400..900&family=Yeseva+One&display=swap" rel="stylesheet" />
   <!-- Чтение ID3-тегов и обложки из MP3 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js"></script>
   <style>
@@ -126,10 +126,24 @@
       opacity: var(--po); animation: particle-drift var(--pd) linear var(--pdelay) infinite;
       will-change: transform; filter: drop-shadow(0 1px 5px var(--bg-accent-glow));
     }
+    .particle-spin {
+      display: block; width: 100%; height: 100%;
+      transform: rotate(var(--pr-start, 0deg));
+      animation: var(--pr-anim, none);
+      will-change: transform;
+    }
     .floating-particle svg { width: 100%; height: 100%; display: block; }
     @keyframes particle-drift {
-      from { transform: translate3d(calc(var(--vx) * -1), calc(var(--vy) * -1), 0) rotate(0deg); }
-      to   { transform: translate3d(var(--vx), var(--vy), 0) rotate(35deg); }
+      from { transform: translate3d(calc(var(--vx) * -1), calc(var(--vy) * -1), 0); }
+      to   { transform: translate3d(var(--vx), var(--vy), 0); }
+    }
+    @keyframes particle-spin-cw {
+      from { transform: rotate(var(--pr-start, 0deg)); }
+      to   { transform: rotate(calc(var(--pr-start, 0deg) + 360deg)); }
+    }
+    @keyframes particle-spin-ccw {
+      from { transform: rotate(var(--pr-start, 0deg)); }
+      to   { transform: rotate(calc(var(--pr-start, 0deg) - 360deg)); }
     }
 
     /* Полноэкранная сцена кинетической типографики */
@@ -599,6 +613,58 @@
       .kinetic-word { letter-spacing: -.07em; }
     }
 
+/* Индикатор инструментального проигрыша (пауза > 5 сек) */
+.interlude-indicator {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2vw, 26px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.interlude-indicator.active {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.interlude-dot {
+  width: clamp(16px, 2.2vw, 28px);
+  height: clamp(16px, 2.2vw, 28px);
+  border-radius: 50%;
+  background-color: var(--text-color);
+  opacity: 0.25;
+  box-shadow: 0 0 24px var(--bg-accent-glow);
+  animation: interludePulse 1.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.interlude-dot:nth-child(2) {
+  animation-delay: 0.3s;
+}
+
+.interlude-dot:nth-child(3) {
+  animation-delay: 0.6s;
+}
+
+@keyframes interludePulse {
+  0%, 100% {
+    transform: translateY(0) scale(0.78);
+    opacity: 0.22;
+  }
+  50% {
+    transform: translateY(-10px) scale(1.12);
+    opacity: 0.92;
+  }
+}
+
   </style>
 </head>
 <body>
@@ -767,19 +833,56 @@
           <div class="mt-4 pt-3 border-t border-white/10">
             <div class="font-semibold text-xs text-white/80 mb-3">Типографика</div>
             <label class="block text-xs text-white/65 mb-2">Выбери шрифт</label>
-            <div id="fontOptions" class="grid grid-cols-2 gap-2">
-              <button type="button" data-font="Inter" class="font-option rounded-xl border border-white/20 bg-white/15 px-3 py-3 text-left text-white" style="font-family:Inter,sans-serif"><span class="block text-base">Inter</span></button>
-              <button type="button" data-font="Manrope" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:Manrope,sans-serif"><span class="block text-base">Manrope</span></button>
-              <button type="button" data-font="Montserrat" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:Montserrat,sans-serif"><span class="block text-base">Montserrat</span></button>
-              <button type="button" data-font="Oswald" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:Oswald,sans-serif"><span class="block text-base">Oswald</span></button>
-              <button type="button" data-font="Space Grotesk" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Space Grotesk',sans-serif"><span class="block text-base">Space Grotesk</span></button>
-              <button type="button" data-font="Bebas Neue" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Bebas Neue',sans-serif"><span class="block text-base">Bebas Neue</span></button>
-              <button type="button" data-font="Onest" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:Onest,sans-serif"><span class="block text-base">Onest</span></button>
-              <button type="button" data-font="Press Start 2P" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Press Start 2P',cursive"><span class="block text-[10px] leading-5">Minecraft</span></button>
-            </div>
-            <select id="fontFamily" class="hidden" aria-hidden="true" tabindex="-1">
-              <option value="Inter">Inter</option><option value="Manrope">Manrope</option><option value="Montserrat">Montserrat</option><option value="Oswald">Oswald</option><option value="Space Grotesk">Space Grotesk</option><option value="Bebas Neue">Bebas Neue</option><option value="Onest">Onest</option><option value="Press Start 2P">Minecraft</option>
-            </select>
+            <div id="fontOptions" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+  <!-- Гротески и база -->
+  <button type="button" data-font="Inter" class="font-option rounded-xl border border-white/20 bg-white/15 px-3 py-3 text-left text-white" style="font-family:Inter,sans-serif"><span class="block text-base">Inter</span></button>
+  <button type="button" data-font="Unbounded" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Unbounded',sans-serif"><span class="block text-sm">Unbounded</span></button>
+  <button type="button" data-font="Space Grotesk" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Space Grotesk',sans-serif"><span class="block text-base">Space</span></button>
+
+  <!-- Антиквы (с засечками) -->
+  <button type="button" data-font="Playfair Display" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Playfair Display',serif"><span class="block text-base">Playfair</span></button>
+  <button type="button" data-font="Cormorant Garamond" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Cormorant Garamond',serif"><span class="block text-lg leading-5">Cormorant</span></button>
+  <button type="button" data-font="Yeseva One" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Yeseva One',serif"><span class="block text-base">Yeseva</span></button>
+
+  <!-- Тяжёлые / Акцидентные -->
+  <button type="button" data-font="Dela Gothic One" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Dela Gothic One',sans-serif"><span class="block text-sm">Dela Gothic</span></button>
+  <button type="button" data-font="Rubik Mono One" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Rubik Mono One',monospace"><span class="block text-xs">Rubik Mono</span></button>
+  <button type="button" data-font="Russo One" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Russo One',sans-serif"><span class="block text-base">Russo One</span></button>
+  <button type="button" data-font="Oswald" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Oswald',sans-serif"><span class="block text-base">Oswald</span></button>
+  <button type="button" data-font="Bebas Neue" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Bebas Neue',sans-serif"><span class="block text-lg leading-5">Bebas Neue</span></button>
+
+  <!-- Рукописные -->
+  <button type="button" data-font="Caveat" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Caveat',cursive"><span class="block text-xl leading-5">Caveat</span></button>
+  <button type="button" data-font="Marck Script" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Marck Script',cursive"><span class="block text-lg leading-5">Marck</span></button>
+  <button type="button" data-font="Bad Script" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Bad Script',cursive"><span class="block text-base">Bad Script</span></button>
+
+  <!-- Код, ретро и киберпанк -->
+  <button type="button" data-font="JetBrains Mono" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'JetBrains Mono',monospace"><span class="block text-sm">JetBrains</span></button>
+  <button type="button" data-font="Courier Prime" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Courier Prime',monospace"><span class="block text-sm">Typewriter</span></button>
+  <button type="button" data-font="Kelly Slab" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Kelly Slab',sans-serif"><span class="block text-base">Kelly Slab</span></button>
+  <button type="button" data-font="Press Start 2P" class="font-option rounded-xl border border-white/10 bg-black/20 px-3 py-3 text-left text-white/80" style="font-family:'Press Start 2P',cursive"><span class="block text-[10px] leading-5">Minecraft</span></button>
+</div>
+
+<select id="fontFamily" class="hidden" aria-hidden="true" tabindex="-1">
+  <option value="Inter">Inter</option>
+  <option value="Unbounded">Unbounded</option>
+  <option value="Space Grotesk">Space Grotesk</option>
+  <option value="Playfair Display">Playfair Display</option>
+  <option value="Cormorant Garamond">Cormorant Garamond</option>
+  <option value="Yeseva One">Yeseva One</option>
+  <option value="Dela Gothic One">Dela Gothic One</option>
+  <option value="Rubik Mono One">Rubik Mono One</option>
+  <option value="Russo One">Russo One</option>
+  <option value="Oswald">Oswald</option>
+  <option value="Bebas Neue">Bebas Neue</option>
+  <option value="Caveat">Caveat</option>
+  <option value="Marck Script">Marck Script</option>
+  <option value="Bad Script">Bad Script</option>
+  <option value="JetBrains Mono">JetBrains Mono</option>
+  <option value="Courier Prime">Courier Prime</option>
+  <option value="Kelly Slab">Kelly Slab</option>
+  <option value="Press Start 2P">Minecraft</option>
+</select>
             <div class="grid grid-cols-2 gap-2 mt-3">
               <label class="flex items-center justify-between gap-2 rounded-xl bg-black/20 px-3 py-2.5 text-xs text-white/80 cursor-pointer">
                 <span>Жирный (Bold)</span>
@@ -820,6 +923,9 @@
             </label>
             <label class="text-xs text-white/70">Скорость <span id="particleSpeedValue">50</span>
               <input id="particleSpeed" type="range" min="0" max="100" value="50" class="w-full accent-white mt-2" />
+            </label>
+            <label class="text-xs text-white/70">Вращение <span id="particleRotationSpeedValue">30</span>
+              <input id="particleRotationSpeed" type="range" min="0" max="100" value="30" class="w-full accent-white mt-2" />
             </label>
             <label class="text-xs text-white/70">Размер <span id="particleSizeValue">30</span>
               <input id="particleSize" type="range" min="10" max="70" value="30" class="w-full accent-white mt-2" />
@@ -864,6 +970,12 @@
     <div id="echoLayer" class="echo-layer"></div>
     <div id="particleLayer" aria-hidden="true"></div>
     <div id="stageViewport"></div>
+
+    <div id="interludeIndicator" class="interlude-indicator" aria-hidden="true">
+      <span class="interlude-dot"></span>
+      <span class="interlude-dot"></span>
+      <span class="interlude-dot"></span>
+    </div>
 
     <!-- Скрывающаяся компактная панель управления -->
     <div class="floating-hud">
@@ -923,12 +1035,13 @@
       fontBold: false,
       fontItalic: false,
       particleTypes: ['star', 'sun', 'dollar', 'heart', 'lightning', 'diamond', 'flask'],
-      particleDirection: 315, particleSpeed: 50, particleSize: 30, particleOpacity: 35, particleColor: 'text',
+      particleDirection: 315, particleSpeed: 50, particleRotationSpeed: 30, particleSize: 30, particleOpacity: 35, particleColor: 'text',
       particleRaf: null,
       echoEnabled: true,
       keyBindings: { swap: 'KeyC', echo: 'KeyV' },
       listeningForKey: null,
       rafId: null
+
     };
 
     const audio = document.getElementById('audioPlayer');
@@ -966,6 +1079,8 @@
     const particleDirectionNeedle = document.getElementById('particleDirectionNeedle');
     const particleDirectionValue = document.getElementById('particleDirectionValue');
     const particleSpeedInput = document.getElementById('particleSpeed');
+    const particleRotationSpeedInput = document.getElementById('particleRotationSpeed');
+    const particleRotationSpeedValue = document.getElementById('particleRotationSpeedValue');
     const particleSizeInput = document.getElementById('particleSize');
     const particleOpacityInput = document.getElementById('particleOpacity');
     const particleColorInput = document.getElementById('particleColor');
@@ -996,11 +1111,15 @@
     // Остальную пунктуацию используем как разделитель слов.
     function cleanLyricText(value) {
       return String(value || '')
-        .replace(/[’‘]/gu, "'")
-        .replace(/[^\p{L}\p{N}()'–—\s]/gu, ' ')
-        .replace(/(?<![\p{L}\p{N}])'+|'+(?![\p{L}\p{N}])/gu, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+       .replace(/[’‘]/gu, "'")
+    // 1) Убираем все виды дефисов, тире, минусов и soft-hyphen (\u00AD)
+        .replace(/[\p{Pd}\u00AD\u2212\u207B\u208B\uFE63\uFF0D\u2015]/gu, ' ')
+    // 2) Оставляем только буквы, цифры, скобки, апостроф и пробелы
+       .replace(/[^\p{L}\p{N}()'\s]/gu, ' ')
+    // 3) Убираем висячие апострофы по краям слов
+       .replace(/(?<![\p{L}\p{N}])'+|'+(?![\p{L}\p{N}])/gu, ' ')
+       .replace(/\s+/g, ' ')
+       .trim();
     }
 
     function showStatus(msg) {
@@ -1312,16 +1431,18 @@
     });
     function updateParticleAppearance() {
       state.particleSpeed = Number(particleSpeedInput.value);
+      state.particleRotationSpeed = Number(particleRotationSpeedInput.value);
       state.particleSize = Number(particleSizeInput.value);
       state.particleOpacity = Number(particleOpacityInput.value);
       state.particleColor = particleColorInput.value;
       document.getElementById('particleSpeedValue').textContent = state.particleSpeed;
+      particleRotationSpeedValue.textContent = state.particleRotationSpeed;
       document.getElementById('particleSizeValue').textContent = state.particleSize;
       document.getElementById('particleOpacityValue').textContent = state.particleOpacity;
       if (!stageScreen.classList.contains('hidden-screen')) createParticles();
     }
-    [particleSpeedInput, particleSizeInput, particleOpacityInput, particleColorInput].forEach(el => el.addEventListener('input', updateParticleAppearance));
-    particleColorInput.addEventListener('change', updateParticleAppearance);
+    [particleSpeedInput, particleRotationSpeedInput, particleSizeInput, particleOpacityInput, particleColorInput]
+      .forEach(el => el.addEventListener('input', updateParticleAppearance));
 
     function setParticleDirection(degrees) {
       state.particleDirection = ((degrees % 360) + 360) % 360;
@@ -1361,7 +1482,15 @@
         const type = particlePlan[i];
         const particle = document.createElement('div');
         particle.className = 'floating-particle';
-        particle.innerHTML = particleSvg[type];
+        const rotSpeed = Math.max(0, Math.min(100, Number(state.particleRotationSpeed) || 0));
+        const rotDuration = Math.max(1.5, 42 - rotSpeed * 0.39);
+        const rotDir = Math.random() < 0.5 ? 'particle-spin-cw' : 'particle-spin-ccw';
+        const rotStart = Math.random() * 360;
+        const rotDelay = -(Math.random() * rotDuration);
+        const rotAnim = rotSpeed > 0
+          ? `${rotDir} ${rotDuration.toFixed(2)}s linear ${rotDelay.toFixed(2)}s infinite`
+          : 'none';
+        particle.innerHTML = `<span class="particle-spin" style="--pr-start:${rotStart.toFixed(1)}deg;--pr-anim:${rotAnim}">${particleSvg[type]}</span>`;
         particle.style.setProperty('--px', `${Math.random() * 105 - 5}vw`);
         particle.style.setProperty('--py', `${Math.random() * 115 - 8}vh`);
         particle.style.setProperty('--ps', `${Math.max(8, state.particleSize * (0.65 + Math.random() * 0.7))}px`);
@@ -1475,11 +1604,13 @@
               const wb = parseTimecode(node.getAttribute('begin'));
               const we = parseTimecode(node.getAttribute('end'));
               const rawText = node.textContent || '';
+              const hadLeadingSpace = /^\s/.test(rawText);
+              const separatedBefore = (nowBg ? bgHadSeparator : mainHadSeparator) || hadLeadingSpace;
               const wordObj = {
                 text: txt,
                 begin: wb !== null ? wb : lineBegin,
                 end: we !== null ? we : (lineEnd !== null ? lineEnd : lineBegin + 0.5),
-                separatedBefore: nowBg ? bgHadSeparator : mainHadSeparator
+                separatedBefore
               };
               if (nowBg) { bgWords.push(wordObj); bgHadSeparator = /\s$/.test(rawText); }
               else { mainWords.push(wordObj); mainHadSeparator = /\s$/.test(rawText); }
@@ -1488,7 +1619,6 @@
             Array.from(node.childNodes).forEach((child) => walk(child, nowBg));
           } else if (node.nodeType === 3) {
             const raw = node.textContent || '';
-            // Ignore indentation/newlines between XML tags; preserve real inline spaces.
             if (/\s/.test(raw) && !(raw.includes('\n') && !raw.trim())) {
               if (inBg) bgHadSeparator = true;
               else mainHadSeparator = true;
@@ -1502,6 +1632,47 @@
 
         walk(p, isBgSpan(p));
 
+
+
+
+        const FUNCTION_WORDS = new Set([
+          'a','an','the','and','or','but','nor','for','so','yet',
+          'in','on','at','to','of','by','up','off','out','into','from','with',
+          'is','am','are','was','were','be','been','being','do','does','did',
+          'i','you','he','she','it','we','they','me','him','her','us','them',
+          'my','your','his','its','our','their','no','not','if','as'
+        ]);
+
+        const SUFFIX_TAILS = new Set([
+          'ing','ed','er','est','ly','y','en','ful','less','ment','ness',
+          'tion','sion','ous','ive','able','ible','al','ic','ty','ry','dom','ship'
+        ]);
+
+        function shouldMergeSyllables(prev, word) {
+          if (!prev || word.separatedBefore) return false;
+          const gap = word.begin - prev.end;
+          if (gap < -0.15 || gap > 0.35) return false;
+
+          const left = prev.text.trim();
+          const right = word.text.trim();
+          if (!/^[A-Za-z]+$/.test(left) || !/^[A-Za-z]+$/.test(right)) return false;
+
+          const l = left.toLowerCase();
+          const r = right.toLowerCase();
+
+          // Любой суффикс вида -ing, -ed, -er и т.д. (кроме одиночных местоимений/артиклей слева)
+          if (SUFFIX_TAILS.has(r) && l.length >= 2) return true;
+
+          // Короткий/незавершённый левый слог (например Har + vey) + не служебное слово справа
+          if (!FUNCTION_WORDS.has(r) && (
+            (left.length <= 3 && right.length >= 2) ||
+            (left.length >= 2 && right.length <= 3 && !/^[aeiou]+$/.test(r))
+          )) {
+            return true;
+          }
+
+          return false;
+        }
         // Reconstruct words split across timed TTML spans. Most syllable splits
         // have no real separator; a small set of common English clitics can also
         // arrive with whitespace between spans (e.g. "you" + "re", "couldn" + "t").
@@ -1541,6 +1712,11 @@
               ? joinWithClitic(prev.text, word.text)
               : null;
             const cliticJoin = cliticCandidate && (word.separatedBefore || !touches) ? cliticCandidate : null;
+            const contractionTail = prev
+              && gap >= -0.15 && gap <= 0.45
+              && !word.separatedBefore
+              && /^(?:n't|nt|'re|re|'ve|ve|'ll|ll|'d|'m|'s)$/i.test(word.text.trim())
+              && /^[A-Za-z]+$/.test(prev.text.trim());
 
             // A plain adjacency is not enough to merge two words: some TTML
             // exports omit separator nodes between separately timed words.
@@ -1555,8 +1731,32 @@
               && leftPart.length >= 2
               && rightPart.length >= 1;
 
-            if (prev && (cliticJoin || (touches && !word.separatedBefore && likelySyllableContinuation))) {
-              prev.text = cliticJoin || (prev.text + word.text);
+            // Special case: some TTML files split the short word "me" into
+            // two adjacent timed spans: "m" + "e". Only join this exact pair
+            // when the first fragment is very short and the second carries
+            // the rest of the word's duration. This avoids merging "I" + "Want"
+            // or unrelated one-letter fragments.
+            const tinyMeContinuation = prev
+              && leftPart.toLowerCase() === 'm'
+              && rightPart.toLowerCase() === 'e'
+              && !word.separatedBefore
+              && touches
+              && (prev.end - prev.begin) <= 0.35
+              && (word.end - word.begin) >= 0.5;
+
+            const syllableJoin = shouldMergeSyllables(prev, word);
+
+            if (prev && (cliticJoin || tinyMeContinuation || contractionTail || syllableJoin || (touches && !word.separatedBefore && likelySyllableContinuation))) {
+              const rightTrimmed = word.text.trim();
+              if (contractionTail) {
+                prev.text = /^['’]/.test(rightTrimmed)
+                  ? prev.text + rightTrimmed
+                  : prev.text + "'" + rightTrimmed;
+              } else if (cliticJoin) {
+                prev.text = cliticJoin;
+              } else {
+                prev.text = prev.text + word.text;
+              }
               prev.end = Math.max(prev.end, word.end);
             } else {
               merged.push({ ...word });
@@ -1851,44 +2051,92 @@
 
       // Pack the largest words first into a bounded area. Every box is measured
       // with the active font; no lyric-specific coordinates or phrase templates.
-      let placed = null;
-      let scale = 1;
-      for (let attempt = 0; attempt < 8 && !placed; attempt++, scale *= .88) {
+      const bgWords = line.bgWords && line.bgWords.length
+        ? line.bgWords
+        : cleanLyricText(line.bgText).split(/\s+/).filter(Boolean).map((text, i, arr) => ({
+            text, begin: line.begin + ((line.end - line.begin) * i / Math.max(1, arr.length))
+          }));
+      const hasBg = bgWords.length > 0;
+      const bgBase = Math.max(17, Math.min(34, baseSize * .38));
+      const bgTopLimit = hasBg ? height * .76 : height;
+
+      function measureBgHeight() {
+        if (!hasBg) return 0;
+        let bx = 0, by = 0, rowH = 0;
+        bgWords.forEach((w) => {
+          ctx.font = `${state.fontItalic ? 'italic ' : ''}${state.fontBold ? 800 : 500} ${bgBase}px "${state.fontFamily}", Arial, sans-serif`;
+          const bw = ctx.measureText(w.text).width;
+          if (bx + bw > width * .9) { bx = 0; by += rowH + 4; rowH = 0; }
+          bx += bw + 10;
+          rowH = Math.max(rowH, bgBase);
+        });
+        return by + rowH + 14;
+      }
+      const bgReserve = measureBgHeight();
+
+      function packWords(activeScale, areaHeight) {
         const order = words.map((w, i) => i).sort((a, b) => sizes[b] - sizes[a]);
         const boxes = [];
-        let success = true;
+        const trackingFactor = -0.075;
         for (const idx of order) {
           const word = words[idx];
-          const fs = sizes[idx] * scale;
+          const fs = sizes[idx] * activeScale;
           ctx.font = `${state.fontItalic ? 'italic ' : ''}${state.fontBold ? 800 : 500} ${fs}px "${state.fontFamily}", Arial, sans-serif`;
           const measured = ctx.measureText(word.text);
-          const w = Math.ceil(measured.width + fs * .10);
-          const h = Math.ceil(fs * 1.10);
-          const candidates = [];
-          // Golden-angle spiral, with a gentle deterministic offset per word.
+          const trackingOffset = fs * trackingFactor * Math.max(0, word.text.length - 1);
+          const w = Math.ceil(Math.max(fs * 0.65, measured.width + trackingOffset) + fs * .10);
+          const h = Math.ceil(fs * 0.92);
           const phase = seed(idx) * Math.PI * 2;
-          for (let k = 0; k < 900; k++) {
-            const radius = k === 0 ? 0 : 7.2 * Math.sqrt(k);
-            const angle = phase + k * 2.399963229728653;
-            candidates.push({
-              x: width / 2 + Math.cos(angle) * radius - w / 2,
-              y: height / 2 + Math.sin(angle) * radius * .67 - h / 2
-            });
-          }
           let chosen = null;
-          for (const c of candidates) {
-            if (c.x < 0 || c.y < 0 || c.x + w > width || c.y + h > height) continue;
-            const pad = Math.max(5, fs * .07);
+
+          for (let k = 0; k < 1600; k++) {
+            const radius = k === 0 ? 0 : 5.4 * Math.sqrt(k);
+            const angle = phase + k * 2.399963229728653;
+            const cx = width / 2 + Math.cos(angle) * radius - w / 2;
+            const cy = areaHeight / 2 + Math.sin(angle) * radius * .72 - h / 2;
+            if (cx < 0 || cy < 0 || cx + w > width || cy + h > areaHeight) continue;
+            const padX = Math.max(5, fs * .07);
+            const padY = Math.max(2, fs * .03);
             const hit = boxes.some(b =>
-              c.x < b.x + b.w + pad && c.x + w + pad > b.x &&
-              c.y < b.y + b.h + pad && c.y + h + pad > b.y
+              cx < b.x + b.w + padX && cx + w + padX > b.x &&
+              cy < b.y + b.h + padY && cy + h + padY > b.y
             );
-            if (!hit) { chosen = { x:c.x, y:c.y, w, h, fs, idx }; break; }
+            if (!hit) { chosen = { x: cx, y: cy, w, h, fs, idx }; break; }
           }
-          if (!chosen) { success = false; break; }
+          if (!chosen) return null;
           boxes.push(chosen);
         }
-        if (success) placed = boxes;
+
+        // Лёгкая вертикальная утяжка к центру, чтобы убрать пустые полосы между рядами.
+        const centerY = areaHeight / 2;
+        const sortedByDist = [...boxes].sort((a, b) =>
+          Math.abs((a.y + a.h / 2) - centerY) - Math.abs((b.y + b.h / 2) - centerY)
+        );
+        for (const box of sortedByDist) {
+          const step = Math.max(2, box.fs * 0.06);
+          const dir = (box.y + box.h / 2) > centerY ? -1 : 1;
+          for (let s = 0; s < 14; s++) {
+            const nextY = box.y + dir * step;
+            if (nextY < 0 || nextY + box.h > areaHeight) break;
+            const padX = Math.max(5, box.fs * .07);
+            const padY = Math.max(2, box.fs * .03);
+            const hit = boxes.some(other =>
+              other !== box &&
+              box.x < other.x + other.w + padX && box.x + box.w + padX > other.x &&
+              nextY < other.y + other.h + padY && nextY + box.h + padY > other.y
+            );
+            if (hit) break;
+            box.y = nextY;
+          }
+        }
+        return boxes;
+      }
+
+      let placed = null;
+      let scale = 1;
+      const packHeight = hasBg ? Math.max(140, height - bgReserve) : height;
+      for (let attempt = 0; attempt < 16 && !placed; attempt++, scale *= .9) {
+        placed = packWords(scale, packHeight);
       }
 
       // Very long lines still fit: compact measured words into balanced rows.
@@ -1897,16 +2145,25 @@
         let x = 0, y = 0, rowH = 0;
         const maxW = width * .94;
         words.forEach((word, idx) => {
-          let fs = Math.max(17, sizes[idx] * .62);
+          let fs = Math.max(16, sizes[idx] * .58);
           ctx.font = `${state.fontItalic ? 'italic ' : ''}${state.fontBold ? 800 : 500} ${fs}px "${state.fontFamily}", Arial, sans-serif`;
-          let w = ctx.measureText(word.text).width + fs * .12;
-          let h = fs * 1.08;
-          if (x + w > maxW) { x = 0; y += rowH + 8; rowH = 0; }
-          placed.push({ idx, x, y, w, h, fs });
-          x += w + 9; rowH = Math.max(rowH, h);
+          let w = ctx.measureText(word.text).width + fs * .10;
+          let h = fs * .94;
+          if (x + w > maxW) { x = 0; y += rowH + 6; rowH = 0; }
+          const jitterY = (seed(idx + 41) - 0.5) * 6;
+          placed.push({ idx, x, y: y + jitterY, w, h, fs });
+          x += w + 8; rowH = Math.max(rowH, h);
         });
         const totalH = y + rowH;
-        placed.forEach(b => { b.y += (height - totalH) / 2; b.x += (width - Math.min(maxW, x)) / 2; });
+        const targetH = packHeight;
+        if (totalH > targetH && targetH > 0) {
+          const shrink = targetH / totalH;
+          placed.forEach(b => { b.y *= shrink; b.h *= shrink; b.fs *= shrink; });
+        }
+        placed.forEach(b => {
+          b.y += (targetH - Math.min(totalH, targetH)) / 2;
+          b.x += (width - Math.min(maxW, x)) / 2;
+        });
       }
 
       // Повтор одинакового слова всегда располагается справа от первого.
@@ -1918,25 +2175,51 @@
         const second = placed.find(b => b.idx === i);
         if (!first || !second) continue;
         const gap = Math.max(8, Math.min(first.fs, second.fs) * .12);
+        const pad = Math.max(4, Math.min(first.fs, second.fs) * .05);
         let targetX = first.x + first.w + gap;
-        // Если справа не хватает места, переносим пару левее, сохраняя порядок.
         if (targetX + second.w > width - 8) {
           const shift = targetX + second.w - (width - 8);
           first.x = Math.max(8, first.x - shift);
           targetX = first.x + first.w + gap;
         }
-        second.x = targetX;
-        second.y = first.y;
-        duplicateOffsets.set(i, { x: first.x - second.x, y: first.y - second.y });
+        const overlapsOther = (x, y, w, h) => placed.some(b => {
+          if (b.idx === first.idx || b.idx === second.idx) return false;
+          return (
+            x < b.x + b.w + pad &&
+            x + w + pad > b.x &&
+            y < b.y + b.h + pad &&
+            y + h + pad > b.y
+          );
+        });
+        if (!overlapsOther(targetX, first.y, second.w, second.h)) {
+          second.x = targetX;
+          second.y = first.y;
+          duplicateOffsets.set(i, { x: first.x - second.x, y: first.y - second.y });
+        }
       }
 
       // Center the occupied bounds as a single composition.
-      const minX = Math.min(...placed.map(b => b.x));
-      const maxX = Math.max(...placed.map(b => b.x + b.w));
-      const minY = Math.min(...placed.map(b => b.y));
-      const maxY = Math.max(...placed.map(b => b.y + b.h));
+      let minX = Math.min(...placed.map(b => b.x));
+      let maxX = Math.max(...placed.map(b => b.x + b.w));
+      let minY = Math.min(...placed.map(b => b.y));
+      let maxY = Math.max(...placed.map(b => b.y + b.h));
+
+      // Если даже после раскладки основной кластер заходит в зону бэк-вокала,
+      // сжимаем его по высоте/размеру относительно центра, а не даём бэку залезть под слова.
+      if (hasBg && maxY > bgTopLimit) {
+        const fitRatio = Math.max(0.55, (bgTopLimit - minY) / Math.max(1, maxY - minY));
+        const anchorY = minY;
+        placed.forEach(b => {
+          b.fs *= fitRatio;
+          b.h *= fitRatio;
+          b.y = anchorY + (b.y - anchorY) * fitRatio;
+        });
+        minY = Math.min(...placed.map(b => b.y));
+        maxY = Math.max(...placed.map(b => b.y + b.h));
+      }
+
       const offsetX = (width - (maxX - minX)) / 2 - minX;
-      const offsetY = (height - (maxY - minY)) / 2 - minY;
+      const offsetY = (packHeight - (maxY - minY)) / 2 - minY;
 
       const mainItems = [];
       placed.forEach(box => {
@@ -1977,18 +2260,15 @@
 
       // Backing vocals are independently laid out, smaller and quieter.
       const bgItems = [];
-      const bgWords = line.bgWords && line.bgWords.length
-        ? line.bgWords
-        : cleanLyricText(line.bgText).split(/\s+/).filter(Boolean).map((text, i, arr) => ({
-            text, begin: line.begin + ((line.end-line.begin) * i / Math.max(1,arr.length))
-          }));
       if (bgWords.length) {
         const bg = document.createElement('div');
         bg.className = 'kinetic-bg-cluster';
         group.appendChild(bg);
-        const bgBase = Math.max(17, Math.min(34, baseSize * .38));
-        let bx = 0, by = height * .78, rowHeight = 0;
-        bgWords.forEach((w, i) => {
+        const mainBottomLocal = offsetY + maxY;
+        let bx = 0;
+        let by = Math.min(height - bgBase * 1.2, Math.max(height * .78, mainBottomLocal + 16));
+        let rowHeight = 0;
+        bgWords.forEach((w) => {
           ctx.font = `${state.fontItalic ? 'italic ' : ''}${state.fontBold ? 800 : 500} ${bgBase}px "${state.fontFamily}", Arial, sans-serif`;
           const bw = ctx.measureText(w.text).width;
           if (bx + bw > width * .9) { bx = 0; by += rowHeight + 4; rowHeight = 0; }
@@ -1996,11 +2276,12 @@
           el.className = 'kinetic-word';
           el.textContent = w.text;
           el.style.fontSize = `${bgBase}px`;
-          el.style.left = `${(window.innerWidth-width)/2 + bx}px`;
-          el.style.top = `${(window.innerHeight-height)/2 + by}px`;
+          el.style.left = `${(window.innerWidth - width) / 2 + bx}px`;
+          el.style.top = `${(window.innerHeight - height) / 2 + by}px`;
           bg.appendChild(el);
           bgItems.push({ el, begin: Number.isFinite(w.begin) ? w.begin : line.begin });
-          bx += bw + 10; rowHeight = Math.max(rowHeight, bgBase);
+          bx += bw + 10;
+          rowHeight = Math.max(rowHeight, bgBase);
         });
       }
 
@@ -2016,6 +2297,7 @@
     }
 
     function startSyncLoop() {
+      const interludeIndicator = document.getElementById('interludeIndicator');
       if (state.rafId) cancelAnimationFrame(state.rafId);
 
       function tick() {
@@ -2035,9 +2317,32 @@
               break;
             }
           }
-          // A line is active only during its own timing window.
-          // This prevents the previous phrase from sticking on screen between lines.
 
+          // Проверяем, длинная ли сейчас пауза между строчками (> 5 секунд)
+          let isLongGap = false;
+          if (newActive === -1) {
+            let prevLine = null;
+            let nextLine = null;
+            for (let i = 0; i < lines.length; i++) {
+              if (lines[i].end <= t) prevLine = lines[i];
+              if (lines[i].begin > t) {
+                nextLine = lines[i];
+                break;
+              }
+            }
+
+            const gapStart = prevLine ? prevLine.end : 0;
+            const gapEnd = nextLine ? nextLine.begin : (audio.duration || t + 10);
+            const gapDuration = gapEnd - gapStart;
+
+            if (gapDuration > 5 && (gapEnd - t) > 0.35) {
+              isLongGap = true;
+            }
+          }
+
+          if (interludeIndicator) {
+            interludeIndicator.classList.toggle('active', isLongGap);
+          }
 
           if (newActive !== state.activeLineIndex) {
             state.activeLineIndex = newActive;
@@ -2045,14 +2350,23 @@
               if (state.autoSwapMode === 'line') swapColors();
               mountKineticGroup(lines[newActive], newActive);
             } else if (state.activeGroupEl) {
-              state.activeGroupEl.classList.add('group-exit');
+              const oldGroup = state.activeGroupEl;
+              oldGroup.classList.add('group-exit');
+              oldGroup.querySelectorAll('.kinetic-word').forEach(el => el.classList.add('word-exit'));
+              setTimeout(() => oldGroup.remove(), 650);
+
+              Array.from(echoLayer.children).forEach(el => {
+                el.classList.remove('echo-visible');
+                setTimeout(() => el.remove(), 1100);
+              });
+
               state.activeGroupEl = null;
               state.activeMainEls = [];
               state.activeBgEls = [];
             }
           }
 
-          // Мгновенно показываем слова, как только наступил их таймкод
+          // Возвращаем пословное появление основного текста и бэк-вокала
           for (let i = 0; i < state.activeMainEls.length; i++) {
             const item = state.activeMainEls[i];
             if (t >= item.begin && !item.el.classList.contains('shown')) {
